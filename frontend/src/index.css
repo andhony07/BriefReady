@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[#F7F8FC] text-[#20243A] dark:bg-[#0B0E1D] dark:text-slate-100 transition-colors duration-200;
+  }
+
+  ::selection {
+    background-color: rgba(101, 87, 245, 0.2);
+    color: inherit;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d5d9e6;
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #272e4f;
+}
+
+.gradient-accent {
+  background: linear-gradient(135deg, #6557f5 0%, #8b74fb 55%, #a78bfa 100%);
+}
+
+.gradient-hero-bg {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(101, 87, 245, 0.14), transparent 42%),
+    radial-gradient(circle at 86% 12%, rgba(72, 214, 174, 0.12), transparent 36%),
+    radial-gradient(circle at 70% 80%, rgba(167, 139, 250, 0.1), transparent 45%),
+    #f7f8fc;
+}
+
+.dark .gradient-hero-bg {
+  background:
+    radial-gradient(circle at 14% 16%, rgba(101, 87, 245, 0.22), transparent 44%),
+    radial-gradient(circle at 86% 12%, rgba(72, 214, 174, 0.12), transparent 38%),
+    #0b0e1d;
+}
+
+/* Surface helpers for crisp consistent light/dark cards */
+.br-card {
+  @apply rounded-2xl border border-[#E7E9F1] bg-white shadow-card dark:border-[#1E2542] dark:bg-[#11162C];
+}
+
+.br-input {
+  @apply rounded-xl border border-[#E7E9F1] bg-[#F7F8FC]/60 text-[#20243A] placeholder:text-[#747B91]/70 focus:border-[#6557F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6557F5]/15 dark:border-[#262F54] dark:bg-[#0D1124] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-[#131936];
+}
