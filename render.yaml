@@ -1,0 +1,98 @@
+# =============================================================================
+# BriefReady 3.0 — Render Blueprint (render.yaml)
+# Deploy branch: main
+# Repository: https://github.com/andhony07/BriefReady
+#
+# Notes:
+# - Never commit real API keys here. Secrets use `sync: false` and must be
+#   entered in the Render Dashboard.
+# - Persistent Disks require a paid Web Service plan (e.g., `starter`).
+# - After deploying both services, set:
+#     * Backend  BRIEFREADY_ALLOWED_ORIGINS = https://<frontend>.onrender.com
+#     * Frontend VITE_API_URL               = https://<backend>.onrender.com/api
+#   and trigger a redeploy of the frontend so Vite bakes in VITE_API_URL.
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. FastAPI Backend (Web Service + Persistent SQLite Disk)
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: briefready-api
+    runtime: python
+    branch: main
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: briefready-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: BRIEFREADY_DB_PATH
+        value: /var/data/briefready.db
+      # Exact frontend origin (no trailing slash, no wildcards)
+      - key: BRIEFREADY_ALLOWED_ORIGINS
+        sync: false
+      # Optional free-tier AI providers (leave blank for deterministic rule_based only)
+      - key: BRIEFREADY_NVIDIA_API_KEY
+        sync: false
+      - key: BRIEFREADY_NVIDIA_MODEL
+        sync: false
+      - key: BRIEFREADY_NVIDIA_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: BRIEFREADY_OPENROUTER_API_KEY
+        sync: false
+      # Free-only OpenRouter enforcement: must be 'openrouter/free' or end in ':free'
+      - key: BRIEFREADY_OPENROUTER_MODEL
+        value: openrouter/free
+      - key: BRIEFREADY_OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      # Bounded execution, concurrency & rate limits
+      - key: BRIEFREADY_TOTAL_DEADLINE_SECONDS
+        value: "35"
+      - key: BRIEFREADY_MIN_PROVIDER_BUDGET_SECONDS
+        value: "2.5"
+      - key: BRIEFREADY_LLM_TIMEOUT_SECONDS
+        value: "20"
+      - key: BRIEFREADY_LLM_MAX_RETRIES
+        value: "1"
+      - key: BRIEFREADY_LLM_MAX_CONCURRENCY
+        value: "4"
+      - key: BRIEFREADY_LLM_QUEUE_TIMEOUT_SECONDS
+        value: "2"
+      - key: BRIEFREADY_LLM_MAX_OUTPUT_TOKENS
+        value: "1800"
+      - key: BRIEFREADY_RATE_LIMIT_PER_MIN
+        value: "15"
+      - key: BRIEFREADY_GLOBAL_AI_LIMIT_PER_MIN
+        value: "60"
+      # Set only if you explicitly know your trusted reverse-proxy IPs
+      - key: BRIEFREADY_TRUSTED_PROXIES
+        sync: false
+
+  # ---------------------------------------------------------------------------
+  # 2. React + Vite Frontend (Static Site)
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: briefready-web
+    runtime: static
+    branch: main
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      # Must include the '/api' suffix, e.g. https://briefready-api.onrender.com/api
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      # SPA rewrite so React Router routes work on browser refresh / direct load
+      - type: rewrite
+        source: /*
+        destination: /index.html
