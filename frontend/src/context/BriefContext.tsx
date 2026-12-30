@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
+  AnalysisMode,
   AnalyzeResponse,
   DeliverableItem,
   ProjectOverview,
@@ -18,14 +19,20 @@ interface BriefContextValue {
   deliverables: DeliverableItem[];
   draftRequest: string;
   draftFilename: string | null;
+  analysisMode: AnalysisMode;
   isAnalyzing: boolean;
   analysisError: string | null;
   setDraftRequest: (text: string) => void;
   setDraftFilename: (name: string | null) => void;
+  setAnalysisMode: (mode: AnalysisMode) => void;
   clearError: () => void;
   runAnalysis: (
     text: string,
-    options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+    options?: {
+      sourceFilename?: string | null;
+      saveToHistory?: boolean;
+      analysisMode?: AnalysisMode;
+    }
   ) => Promise<AnalyzeResponse | null>;
   loadSavedAnalysis: (id: string) => Promise<AnalyzeResponse | null>;
   updateBrief: (updated: ProjectOverview) => void;
@@ -44,12 +51,17 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [deliverables, setDeliverables] = useState<DeliverableItem[]>([]);
   const [draftRequest, setDraftRequest] = useState('');
   const [draftFilename, setDraftFilename] = useState<string | null>(null);
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('rule_based');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const runAnalysis = async (
     text: string,
-    options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+    options?: {
+      sourceFilename?: string | null;
+      saveToHistory?: boolean;
+      analysisMode?: AnalysisMode;
+    }
   ): Promise<AnalyzeResponse | null> => {
     setDraftRequest(text);
     setDraftFilename(options?.sourceFilename ?? null);
@@ -57,7 +69,11 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAnalysisError(null);
 
     try {
-      const result = await analyzeProjectRequest(text, options);
+      const effectiveRequested = options?.analysisMode ?? analysisMode;
+      const result = await analyzeProjectRequest(text, {
+        ...options,
+        analysisMode: effectiveRequested,
+      });
       setCurrentAnalysis(result);
       setEditedBrief(result.project_overview);
       setDeliverables(result.deliverables);
@@ -140,10 +156,12 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deliverables,
         draftRequest,
         draftFilename,
+        analysisMode,
         isAnalyzing,
         analysisError,
         setDraftRequest,
         setDraftFilename,
+        setAnalysisMode,
         clearError: () => setAnalysisError(null),
         runAnalysis,
         loadSavedAnalysis,

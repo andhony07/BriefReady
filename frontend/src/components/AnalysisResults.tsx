@@ -126,7 +126,10 @@ export const AnalysisResults: React.FC = () => {
     return <EmptyAnalysisState pageName="Analysis Results" />;
   }
 
-  const { summary, confirmed, unclear, missing, conflicts } = currentAnalysis;
+  const { summary, confirmed, unclear, missing, conflicts, engine_metadata } = currentAnalysis;
+  const aiSuggestions = currentAnalysis.ai_suggestions ?? [];
+  const aiDisagreements = currentAnalysis.ai_disagreements ?? [];
+  const rejectedFindings = currentAnalysis.rejected_ai_findings ?? [];
 
   const contradictions = conflicts.filter((c) => c.issue_type === 'contradiction');
   const tensions = conflicts.filter((c) => c.issue_type === 'scope_tension');
@@ -164,6 +167,53 @@ export const AnalysisResults: React.FC = () => {
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
+
+      {/* Execution Metadata Strip */}
+      {engine_metadata && (
+        <div
+          data-testid="engine-metadata-strip"
+          className="br-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-full bg-[#10152B] dark:bg-[#29265F] text-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+              Mode: {engine_metadata.requested_mode}
+            </span>
+            <span className="rounded-full bg-[#6557F5]/10 text-[#6557F5] dark:text-[#A78BFA] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+              Effective: {engine_metadata.effective_mode}
+            </span>
+            <span className="font-semibold text-[#20243A] dark:text-slate-200">
+              Provider: <span className="text-[#6557F5] dark:text-[#A78BFA]">{engine_metadata.provider}</span>
+              {engine_metadata.model ? ` (${engine_metadata.model})` : ''}
+            </span>
+            {engine_metadata.fallback_used && (
+              <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                Fallback Used
+              </span>
+            )}
+            {engine_metadata.enrichment_attempted && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  engine_metadata.enrichment_succeeded
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                }`}
+              >
+                Enrichment: {engine_metadata.enrichment_succeeded ? 'Applied' : 'Unavailable'}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#747B91] dark:text-slate-400">
+            <span>Verified: {engine_metadata.evidence_verified_count}</span>
+            <span>Rejected: {engine_metadata.evidence_rejected_count}</span>
+            <span>{engine_metadata.latency_ms} ms</span>
+          </div>
+          {engine_metadata.fallback_reason && (
+            <p className="w-full text-[11px] text-amber-700 dark:text-amber-300">
+              Fallback note: {engine_metadata.fallback_reason}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Original request & Clarity Donut */}
       <div className="grid lg:grid-cols-12 gap-5">
@@ -286,6 +336,58 @@ export const AnalysisResults: React.FC = () => {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Hybrid AI Enrichment Transparency Panels */}
+      {(aiSuggestions.length > 0 || aiDisagreements.length > 0 || rejectedFindings.length > 0) && (
+        <div className="grid md:grid-cols-3 gap-4">
+          {aiSuggestions.length > 0 && (
+            <div className="br-card p-5 space-y-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                AI Suggestions ({aiSuggestions.length})
+              </h3>
+              <ul className="space-y-2 text-xs">
+                {aiSuggestions.map((s, idx) => (
+                  <li key={idx} className="rounded-lg bg-[#F7F8FC] dark:bg-[#0D1124] p-2.5 space-y-1">
+                    <p className="font-bold text-[#10152B] dark:text-white">{s.title}</p>
+                    <p className="text-[#747B91] dark:text-slate-400">{s.description}</p>
+                    <p className="text-[11px] text-[#6557F5] dark:text-[#A78BFA]">&ldquo;{s.evidence}&rdquo;</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {aiDisagreements.length > 0 && (
+            <div className="br-card p-5 space-y-2.5 border-amber-300 dark:border-amber-800/60">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                AI Disagreements ({aiDisagreements.length})
+              </h3>
+              <ul className="space-y-2 text-xs">
+                {aiDisagreements.map((d, idx) => (
+                  <li key={idx} className="rounded-lg bg-amber-50/70 dark:bg-amber-950/30 p-2.5 space-y-1">
+                    <p className="font-bold text-[#10152B] dark:text-white">{d.title}</p>
+                    <p className="text-[#747B91] dark:text-slate-300">{d.explanation}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {rejectedFindings.length > 0 && (
+            <div className="br-card p-5 space-y-2.5 border-rose-200 dark:border-rose-800/60">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                Rejected AI Findings ({rejectedFindings.length})
+              </h3>
+              <ul className="space-y-2 text-xs">
+                {rejectedFindings.map((r, idx) => (
+                  <li key={idx} className="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 p-2.5 space-y-1">
+                    <p className="font-bold text-[#10152B] dark:text-white">{r.title}</p>
+                    <p className="text-rose-700 dark:text-rose-300">{r.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

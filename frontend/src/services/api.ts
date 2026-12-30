@@ -1,4 +1,5 @@
 import type {
+  AnalysisMode,
   AnalyzeResponse,
   DeliverableItem,
   HealthResponse,
@@ -37,7 +38,11 @@ async function parseError(response: Response, fallback: string): Promise<string>
 
 export async function analyzeProjectRequest(
   requestText: string,
-  options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+  options?: {
+    sourceFilename?: string | null;
+    saveToHistory?: boolean;
+    analysisMode?: AnalysisMode;
+  }
 ): Promise<AnalyzeResponse> {
   let response: Response;
   try {
@@ -48,6 +53,7 @@ export async function analyzeProjectRequest(
         request_text: requestText,
         source_filename: options?.sourceFilename ?? null,
         save_to_history: options?.saveToHistory ?? true,
+        analysis_mode: options?.analysisMode ?? 'rule_based',
       }),
     });
   } catch {

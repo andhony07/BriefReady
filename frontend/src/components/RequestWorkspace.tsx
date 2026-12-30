@@ -27,10 +27,12 @@ export const RequestWorkspace: React.FC = () => {
   const {
     draftRequest,
     draftFilename,
+    analysisMode,
     isAnalyzing,
     analysisError,
     setDraftRequest,
     setDraftFilename,
+    setAnalysisMode,
     clearError,
     runAnalysis,
   } = useBrief();
@@ -114,7 +116,7 @@ export const RequestWorkspace: React.FC = () => {
     }
     setLocalError(null);
     clearError();
-    const res = await runAnalysis(cleaned, { sourceFilename: draftFilename });
+    const res = await runAnalysis(cleaned, { sourceFilename: draftFilename, analysisMode });
     if (res) navigate('/results');
   };
 
@@ -198,6 +200,68 @@ export const RequestWorkspace: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* Analysis Mode Selector */}
+      <div className="br-card p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#10152B] dark:text-white">
+            Analysis Mode
+          </h2>
+          <span className="text-[11px] text-[#747B91] dark:text-slate-400">
+            Default: Rule-Based · AI fallback: NVIDIA → OpenRouter (free) → Rule-Based
+          </span>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Analysis mode">
+          {(
+            [
+              {
+                id: 'rule_based' as const,
+                title: 'Rule-Based Analysis',
+                desc: 'Fast, deterministic NLP baseline. Zero external API calls.',
+              },
+              {
+                id: 'hybrid' as const,
+                title: 'Hybrid Analysis',
+                desc: 'Deterministic baseline first, enriched with validated AI findings.',
+              },
+              {
+                id: 'ai' as const,
+                title: 'AI Analysis',
+                desc: 'Full AI brief review with automatic guardrails and deterministic fallback.',
+              },
+            ]
+          ).map((mode) => {
+            const active = analysisMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-testid={`mode-${mode.id}`}
+                onClick={() => setAnalysisMode(mode.id)}
+                className={`text-left rounded-xl border p-3.5 transition-all ${
+                  active
+                    ? 'border-[#6557F5] bg-[#6557F5]/10 ring-1 ring-[#6557F5]/40'
+                    : 'border-[#E7E9F1] dark:border-[#262F54] bg-white dark:bg-[#0D1124] hover:border-[#6557F5]/45'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-bold text-[#10152B] dark:text-white">
+                    {mode.title}
+                  </span>
+                  {active && (
+                    <span className="h-2 w-2 rounded-full bg-[#48D6AE] shrink-0" />
+                  )}
+                </div>
+                <p className="text-[11px] text-[#747B91] dark:text-slate-400 leading-relaxed">
+                  {mode.desc}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Request Form */}
       <form onSubmit={handleSubmit} className="br-card overflow-hidden">

@@ -12,6 +12,65 @@ QuestionPriority = Literal["high", "medium", "low"]
 DeliverableStatus = Literal["confirmed", "to_be_confirmed"]
 ConflictSeverity = Literal["high", "medium", "low"]
 IssueType = Literal["contradiction", "scope_tension", "missing_clarification"]
+AnalysisMode = Literal["rule_based", "hybrid", "ai"]
+EnrichmentCategory = Literal[
+    "ambiguity",
+    "missing_information",
+    "requirement_relationship",
+    "scope_conflict",
+    "clarification_question",
+    "planning_suggestion",
+    "disagreement",
+]
+
+
+class EnrichmentFinding(BaseModel):
+    """Compact, evidence-backed AI enrichment finding for hybrid analysis."""
+
+    category: EnrichmentCategory
+    title: str = Field(..., min_length=3, max_length=120)
+    description: str = Field(..., min_length=5, max_length=400)
+    evidence: str = Field(..., min_length=2, max_length=300)
+    explanation: str = Field(..., min_length=5, max_length=400)
+    suggested_question: Optional[str] = Field(default=None, max_length=240)
+    confidence: int = Field(default=75, ge=0, le=100)
+    related_baseline_title: Optional[str] = Field(default=None, max_length=120)
+
+
+class HybridEnrichmentPayload(BaseModel):
+    """Strict compact schema returned by AI during hybrid enrichment only."""
+
+    findings: list[EnrichmentFinding] = Field(default_factory=list, max_length=12)
+
+
+class RejectedFinding(BaseModel):
+    """AI finding rejected by BriefReady deterministic guardrails."""
+
+    title: str
+    category: str
+    evidence: Optional[str] = None
+    reason: str
+
+
+class EngineMetadata(BaseModel):
+    """Transparent metadata describing how an analysis response was produced."""
+
+    requested_mode: AnalysisMode = "rule_based"
+    effective_mode: AnalysisMode = "rule_based"
+    provider: str = "rule_based_nlp"
+    model: Optional[str] = None
+    fallback_used: bool = False
+    fallback_reason: Optional[str] = None
+    evidence_verified_count: int = Field(default=0, ge=0)
+    evidence_rejected_count: int = Field(default=0, ge=0)
+    latency_ms: int = Field(default=0, ge=0)
+    # Phase 4 additive hybrid enrichment metadata
+    enrichment_attempted: bool = False
+    enrichment_succeeded: bool = False
+    enrichment_accepted_count: int = Field(default=0, ge=0)
+    enrichment_rejected_count: int = Field(default=0, ge=0)
+    disagreements_count: int = Field(default=0, ge=0)
+    deadline_seconds: Optional[float] = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -29,6 +88,10 @@ class AnalyzeRequest(BaseModel):
     save_to_history: bool = Field(
         default=True,
         description="Persist this analysis to the local SQLite history database.",
+    )
+    analysis_mode: AnalysisMode = Field(
+        default="rule_based",
+        description="Requested analysis mode: 'rule_based' (default), 'ai', or 'hybrid'.",
     )
 
     @field_validator("request_text")
@@ -193,6 +256,12 @@ class AnalyzeResponse(BaseModel):
     development_tasks: list[DevelopmentTask] = Field(default_factory=list)
     tech_recommendations: list[TechRecommendation] = Field(default_factory=list)
     roadmap: list[RoadmapPhase] = Field(default_factory=list)
+    # BriefReady 3.0 Phase 2 additive contract (optional for full backward compatibility)
+    engine_metadata: Optional[EngineMetadata] = None
+    # BriefReady 3.0 Phase 4 additive hybrid enrichment transparency lists
+    ai_suggestions: list[EnrichmentFinding] = Field(default_factory=list)
+    ai_disagreements: list[EnrichmentFinding] = Field(default_factory=list)
+    rejected_ai_findings: list[RejectedFinding] = Field(default_factory=list)
 
 
 class SampleExample(BaseModel):

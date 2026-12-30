@@ -37,8 +37,9 @@ export const AppLayout: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <button
               onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              aria-pressed={theme === 'dark'}
               className="p-2 rounded-lg text-[#747B91] hover:bg-[#F7F8FC] dark:text-slate-300 dark:hover:bg-white/10"
-              aria-label="Toggle theme"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </button>

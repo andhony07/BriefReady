@@ -4,13 +4,20 @@ from __future__ import annotations
 
 import os
 import re
+import threading
+import time
+from collections import deque
 from typing import Optional
+
+from .config import load_environment
+
+load_environment()
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
-from .analyzer import analyze_request
+from .providers import ProviderOrchestrator
 from .database import (
     clear_all_analyses,
     delete_analysis,
@@ -29,6 +36,7 @@ from .export_service import build_docx_report, build_markdown_report
 from .models import (
     AnalyzeRequest,
     AnalyzeResponse,
+    EngineMetadata,
     ExportPayload,
     HistoryListItem,
     HistoryUpdateRequest,
@@ -126,15 +134,71 @@ SAMPLE_EXAMPLES: list[SampleExample] = [
 ]
 
 
+_orchestrator = ProviderOrchestrator()
+_rate_lock = threading.Lock()
+_ip_hits: dict[str, deque[float]] = {}
+_global_hits: deque[float] = deque()
+
+
+def _client_ip(request: Request) -> str:
+    """Return trusted client IP without blindly trusting arbitrary X-Forwarded-For."""
+    peer_ip = request.client.host if request.client else "unknown"
+    trusted = {
+        ip.strip()
+        for ip in os.getenv("BRIEFREADY_TRUSTED_PROXIES", "").split(",")
+        if ip.strip()
+    }
+    if peer_ip in trusted:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            first_hop = forwarded.split(",")[0].strip()
+            if first_hop:
+                return first_hop
+    return peer_ip
+
+
+def _enforce_ai_rate_limit(request: Request) -> None:
+    """Sliding-window per-IP and global rate limits for AI analysis calls."""
+    now = time.monotonic()
+    window = 60.0
+    per_ip_limit = max(1, int(os.getenv("BRIEFREADY_RATE_LIMIT_PER_MIN", "15")))
+    global_limit = max(1, int(os.getenv("BRIEFREADY_GLOBAL_AI_LIMIT_PER_MIN", "60")))
+    ip = _client_ip(request)
+
+    with _rate_lock:
+        while _global_hits and now - _global_hits[0] > window:
+            _global_hits.popleft()
+        if len(_global_hits) >= global_limit:
+            raise HTTPException(
+                status_code=429,
+                detail="Global AI analysis rate limit exceeded. Please try again shortly.",
+                headers={"Retry-After": "60"},
+            )
+
+        bucket = _ip_hits.setdefault(ip, deque())
+        while bucket and now - bucket[0] > window:
+            bucket.popleft()
+        if len(bucket) >= per_ip_limit:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded for AI analysis. Please wait a minute and retry.",
+                headers={"Retry-After": "60"},
+            )
+
+        bucket.append(now)
+        _global_hits.append(now)
+
+
 @app.get("/api/health")
 def health_check() -> dict:
-    """Health probe reporting database and optional LLM provider status."""
+    """Health probe reporting database and honest server-side engine capabilities."""
+    engine = _orchestrator.status_summary()
     return {
         "status": "ok",
         "service": "BriefReady 2.2 API",
         "version": "2.2.0",
         "database": "sqlite",
-        "engine": optional_llm_status(),
+        "engine": engine,
     }
 
 
@@ -145,10 +209,20 @@ def get_examples() -> list[SampleExample]:
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
-def analyze_endpoint(payload: AnalyzeRequest) -> AnalyzeResponse:
-    """Analyse an informal client project request and optionally persist it to SQLite."""
+def analyze_endpoint(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
+    """Analyse an informal client project request and optionally persist it to SQLite.
+
+    Supports `rule_based` (default), `ai` (full AI with fallback), and
+    `hybrid` (deterministic baseline + compact validated AI enrichment).
+    """
+    if payload.analysis_mode in ("ai", "hybrid"):
+        _enforce_ai_rate_limit(request)
+
     try:
-        result = analyze_request(payload.request_text)
+        result = _orchestrator.analyze(
+            payload.request_text,
+            requested_mode=payload.analysis_mode,
+        )
         if payload.source_filename:
             result.source_filename = payload.source_filename
         if payload.save_to_history:

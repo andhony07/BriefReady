@@ -44,10 +44,14 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
     page,
   }) => {
     await page.goto('/analyze');
+    await expect(page.getByTestId('mode-rule_based')).toBeVisible();
+    await expect(page.getByTestId('mode-hybrid')).toBeVisible();
+    await expect(page.getByTestId('mode-ai')).toBeVisible();
     await page.locator('#request-input').fill('Build an e-commerce website, but do not include online payment.');
     await page.getByTestId('submit-analyze').click();
 
     await expect(page).toHaveURL(/\/results/);
+    await expect(page.getByTestId('engine-metadata-strip')).toBeVisible();
     await expect(page.getByText('E-commerce website requested')).toBeVisible();
     await expect(page.getByText('Exclusion: Payment integration')).toBeVisible();
     await expect(page.getByText('Offline payment / order completion method needed')).toBeVisible();
@@ -135,10 +139,46 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
 
   test('6. Theme switching & Mobile responsiveness', async ({ page }) => {
     await page.goto('/dashboard');
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    const lightBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const lightCardBg = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.br-card')!).backgroundColor
+    );
+    expect(lightBodyBg).toBe('rgb(247, 248, 252)');
+    expect(lightCardBg).toBe('rgb(255, 255, 255)');
+
+    // Toggle light -> dark and verify actual computed colors change
     await page.getByTestId('theme-toggle-sidebar').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.waitForTimeout(250);
+    const darkBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const darkCardBg = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.br-card')!).backgroundColor
+    );
+    expect(darkBodyBg).toBe('rgb(11, 14, 29)');
+    expect(darkCardBg).toBe('rgb(17, 22, 44)');
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '07-dark-dashboard.png'),
+      fullPage: false,
+    });
+
+    // Persistence across page reload
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    const reloadedBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(reloadedBodyBg).toBe('rgb(11, 14, 29)');
+
+    // Consistency across route navigation
+    await page.getByRole('link', { name: 'New Analysis' }).click();
+    await expect(page).toHaveURL(/\/analyze/);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+
+    // Toggle dark -> light
     await page.getByTestId('theme-toggle-sidebar').click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await page.waitForTimeout(250);
+    const backToLightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(backToLightBg).toBe('rgb(247, 248, 252)');
 
     // Mobile viewport screenshot
     await page.setViewportSize({ width: 390, height: 844 });
