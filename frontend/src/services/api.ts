@@ -1,5 +1,7 @@
 import type {
+  AnalysisMode,
   AnalyzeResponse,
+  ClarificationResponse,
   DeliverableItem,
   HealthResponse,
   HistoryListItem,
@@ -37,7 +39,11 @@ async function parseError(response: Response, fallback: string): Promise<string>
 
 export async function analyzeProjectRequest(
   requestText: string,
-  options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+  options?: {
+    sourceFilename?: string | null;
+    saveToHistory?: boolean;
+    analysisMode?: AnalysisMode;
+  }
 ): Promise<AnalyzeResponse> {
   let response: Response;
   try {
@@ -48,6 +54,7 @@ export async function analyzeProjectRequest(
         request_text: requestText,
         source_filename: options?.sourceFilename ?? null,
         save_to_history: options?.saveToHistory ?? true,
+        analysis_mode: options?.analysisMode ?? 'rule_based',
       }),
     });
   } catch {
@@ -191,4 +198,68 @@ export async function downloadServerExport(
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function fetchClarifications(analysisId: string): Promise<ClarificationResponse> {
+  const response = await fetch(`${API_BASE}/analyses/${encodeURIComponent(analysisId)}/clarifications`);
+  if (!response.ok) {
+    throw new ApiError(
+      await parseError(response, 'Failed to load clarifications.'),
+      response.status
+    );
+  }
+  return (await response.json()) as ClarificationResponse;
+}
+
+export async function saveClarifications(
+  analysisId: string,
+  answers: { question_id: string; answer_text: string | null }[]
+): Promise<ClarificationResponse> {
+  const response = await fetch(`${API_BASE}/analyses/${encodeURIComponent(analysisId)}/clarifications`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers }),
+  });
+  if (!response.ok) {
+    throw new ApiError(
+      await parseError(response, 'Failed to save clarification answers.'),
+      response.status
+    );
+  }
+  return (await response.json()) as ClarificationResponse;
+}
+
+export async function refineAnalysisById(
+  analysisId: string,
+  payload: {
+    analysisMode: AnalysisMode;
+    answers?: { question_id: string; answer_text: string | null }[];
+  }
+): Promise<AnalyzeResponse> {
+  const response = await fetch(`${API_BASE}/analyses/${encodeURIComponent(analysisId)}/refine`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      analysis_mode: payload.analysisMode,
+      answers: payload.answers,
+    }),
+  });
+  if (!response.ok) {
+    throw new ApiError(
+      await parseError(response, 'Failed to refine analysis.'),
+      response.status
+    );
+  }
+  return (await response.json()) as AnalyzeResponse;
+}
+
+export async function fetchProjectVersions(projectId: string): Promise<HistoryListItem[]> {
+  const response = await fetch(`${API_BASE}/projects/${encodeURIComponent(projectId)}/versions`);
+  if (!response.ok) {
+    throw new ApiError(
+      await parseError(response, 'Failed to load project versions.'),
+      response.status
+    );
+  }
+  return (await response.json()) as HistoryListItem[];
 }

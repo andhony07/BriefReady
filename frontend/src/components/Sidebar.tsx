@@ -149,6 +149,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={toggleTheme}
           data-testid="theme-toggle-sidebar"
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          aria-pressed={theme === 'dark'}
           className="w-full flex items-center justify-between rounded-xl bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-medium text-slate-200 transition-colors"
         >
           <span className="flex items-center gap-2">

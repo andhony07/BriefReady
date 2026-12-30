@@ -94,7 +94,51 @@ export const ProjectRoadmap: React.FC = () => {
             Inferred tasks are never marked as confirmed client requirements
           </span>
         </div>
-        <div className="overflow-x-auto">
+        {/* Mobile task card list */}
+        <div className="md:hidden divide-y divide-[#E7E9F1] dark:divide-[#1E2542]">
+          {development_tasks.map((t) => {
+            const cls = t.classification || (t.status === 'confirmed' ? 'explicit' : 'inferred');
+            return (
+              <div key={t.id} className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-semibold text-[#10152B] dark:text-white leading-snug">
+                    {t.title}
+                  </p>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap shrink-0 ${
+                      TASK_CLASS_BADGE[cls] || TASK_CLASS_BADGE.inferred
+                    }`}
+                  >
+                    {cls}
+                  </span>
+                </div>
+                {t.reason && (
+                  <p className="text-xs text-[#747B91] dark:text-slate-400 leading-relaxed">
+                    {t.reason}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="text-[#747B91] dark:text-slate-400">{t.phase}</span>
+                  <span className="font-bold uppercase text-[#6557F5] dark:text-[#A78BFA]">
+                    {t.priority}
+                  </span>
+                  {t.status === 'confirmed' ? (
+                    <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                      Confirmed
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 dark:text-amber-300 font-semibold">
+                      To be confirmed
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
               <tr className="border-b border-[#E7E9F1] dark:border-[#1E2542] text-[11px] font-bold uppercase tracking-wider text-[#747B91] dark:text-slate-400">

@@ -4,6 +4,52 @@ export type QuestionPriority = 'high' | 'medium' | 'low';
 export type DeliverableStatus = 'confirmed' | 'to_be_confirmed';
 export type ConflictSeverity = 'high' | 'medium' | 'low';
 export type IssueType = 'contradiction' | 'scope_tension' | 'missing_clarification';
+export type AnalysisMode = 'rule_based' | 'hybrid' | 'ai';
+export type EnrichmentCategory =
+  | 'ambiguity'
+  | 'missing_information'
+  | 'requirement_relationship'
+  | 'scope_conflict'
+  | 'clarification_question'
+  | 'planning_suggestion'
+  | 'disagreement';
+
+export interface EnrichmentFinding {
+  category: EnrichmentCategory;
+  title: string;
+  description: string;
+  evidence: string;
+  explanation: string;
+  suggested_question?: string | null;
+  confidence: number;
+  related_baseline_title?: string | null;
+}
+
+export interface RejectedFinding {
+  title: string;
+  category: string;
+  evidence?: string | null;
+  reason: string;
+}
+
+export interface EngineMetadata {
+  requested_mode: AnalysisMode;
+  effective_mode: AnalysisMode;
+  provider: string;
+  model: string | null;
+  fallback_used: boolean;
+  provider_fallback_used?: boolean;
+  fallback_reason: string | null;
+  evidence_verified_count: number;
+  evidence_rejected_count: number;
+  latency_ms: number;
+  enrichment_attempted?: boolean;
+  enrichment_succeeded?: boolean;
+  enrichment_accepted_count?: number;
+  enrichment_rejected_count?: number;
+  disagreements_count?: number;
+  deadline_seconds?: number | null;
+}
 
 export interface RequirementItem {
   id: string;
@@ -130,6 +176,14 @@ export interface AnalyzeResponse {
   roadmap: RoadmapPhase[];
   created_at?: string;
   updated_at?: string;
+  engine_metadata?: EngineMetadata | null;
+  ai_suggestions?: EnrichmentFinding[];
+  ai_disagreements?: EnrichmentFinding[];
+  rejected_ai_findings?: RejectedFinding[];
+  project_id?: string | null;
+  parent_analysis_id?: string | null;
+  analysis_version?: number;
+  refined_input?: string | null;
 }
 
 export interface SampleExample {
@@ -149,6 +203,9 @@ export interface UploadExtractResponse {
 
 export interface HistoryListItem {
   id: string;
+  project_id?: string | null;
+  parent_analysis_id?: string | null;
+  analysis_version?: number;
   created_at: string;
   updated_at: string;
   title: string;
@@ -159,6 +216,35 @@ export interface HistoryListItem {
   confirmed_count: number;
   unclear_count: number;
   missing_count: number;
+  requested_mode?: string;
+  effective_mode?: string;
+  provider_name?: string;
+  fallback_used?: boolean;
+  enrichment_attempted?: boolean;
+  enrichment_succeeded?: boolean;
+}
+
+export interface ClarificationItem {
+  id: string;
+  analysis_id: string;
+  project_id: string;
+  question_id: string;
+  question_text: string;
+  category: string;
+  priority: string;
+  rationale: string;
+  answer_text: string | null;
+  is_answered: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClarificationResponse {
+  analysis_id: string;
+  total_count: number;
+  answered_count: number;
+  unanswered_count: number;
+  clarifications: ClarificationItem[];
 }
 
 export interface HealthResponse {
@@ -170,5 +256,8 @@ export interface HealthResponse {
     enabled: boolean;
     provider: string;
     mode: string;
+    configured?: boolean;
+    default_mode?: AnalysisMode;
+    available_modes?: AnalysisMode[];
   };
 }

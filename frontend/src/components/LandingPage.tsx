@@ -49,8 +49,9 @@ export const LandingPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <button
               onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              aria-pressed={theme === 'dark'}
               className="p-2 rounded-xl border border-[#E7E9F1] dark:border-[#262F54] text-[#747B91] dark:text-slate-300 hover:text-[#6557F5] transition-colors"
-              aria-label="Toggle color theme"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </button>

@@ -98,22 +98,28 @@ def detect_conflicts(
             evidence="e-commerce website + excluded online payment",
         )
 
-    # 4. SCOPE TENSION: "Simple" wording paired with multiple complex features
+    # 4. SCOPE TENSION: "Simple"/"basic"/"minimal" scope wording paired with multiple complex features
+    # Do not match visual-design adjectives (e.g., "minimal design", "minimalist") as scope reduction.
     complex_features = [
         t for t in positive_titles
         if any(k in t for k in ("payment", "authentication", "admin panel", "booking", "chat", "multi-language"))
     ]
-    if re.search(r"\b(?:simple|basic|minimal)\b", lower) and len(complex_features) >= 2:
+    scope_word_match = re.search(
+        r"\b(?:simple|basic|minimal(?!\s+(?:design|layout|style|ui|ux|aesthetic|look|backgrounds?|typography)))\b",
+        lower,
+    )
+    if scope_word_match and len(complex_features) >= 2:
+        matched_word = scope_word_match.group(0)
         add_issue(
-            title="\"Simple\" wording vs. multi-feature scope",
+            title=f'"{matched_word.capitalize()}" wording vs. multi-feature scope',
             severity="medium",
             issue_type="scope_tension",
             description=(
-                "The brief describes the project as \"simple\" while requesting multiple stateful features "
+                f'The brief uses the wording "{matched_word}" while requesting multiple stateful features '
                 f"({', '.join(complex_features)}). Align MVP scope to avoid expectation gaps."
             ),
             reason="Multi-feature authentication, payments, or admin workflows add significant engineering and QA effort.",
-            evidence="\"simple\" paired with multiple stateful features",
+            evidence=f'"{matched_word}" paired with multiple stateful features',
         )
 
     # 5. SCOPE TENSION: Urgency keyword paired with missing concrete deadline

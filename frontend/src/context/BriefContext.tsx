@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
+  AnalysisMode,
   AnalyzeResponse,
   DeliverableItem,
   ProjectOverview,
@@ -9,6 +10,7 @@ import type {
 import {
   analyzeProjectRequest,
   fetchHistoryItem,
+  refineAnalysisById,
   updateHistoryItem,
 } from '../services/api';
 
@@ -18,16 +20,25 @@ interface BriefContextValue {
   deliverables: DeliverableItem[];
   draftRequest: string;
   draftFilename: string | null;
+  analysisMode: AnalysisMode;
   isAnalyzing: boolean;
   analysisError: string | null;
   setDraftRequest: (text: string) => void;
   setDraftFilename: (name: string | null) => void;
+  setAnalysisMode: (mode: AnalysisMode) => void;
   clearError: () => void;
   runAnalysis: (
     text: string,
-    options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+    options?: {
+      sourceFilename?: string | null;
+      saveToHistory?: boolean;
+      analysisMode?: AnalysisMode;
+    }
   ) => Promise<AnalyzeResponse | null>;
   loadSavedAnalysis: (id: string) => Promise<AnalyzeResponse | null>;
+  refineActiveAnalysis: (
+    answers: { question_id: string; answer_text: string | null }[]
+  ) => Promise<AnalyzeResponse | null>;
   updateBrief: (updated: ProjectOverview) => void;
   updateDeliverables: (updated: DeliverableItem[]) => void;
   persistCurrentEdits: () => Promise<void>;
@@ -44,12 +55,17 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [deliverables, setDeliverables] = useState<DeliverableItem[]>([]);
   const [draftRequest, setDraftRequest] = useState('');
   const [draftFilename, setDraftFilename] = useState<string | null>(null);
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('rule_based');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const runAnalysis = async (
     text: string,
-    options?: { sourceFilename?: string | null; saveToHistory?: boolean }
+    options?: {
+      sourceFilename?: string | null;
+      saveToHistory?: boolean;
+      analysisMode?: AnalysisMode;
+    }
   ): Promise<AnalyzeResponse | null> => {
     setDraftRequest(text);
     setDraftFilename(options?.sourceFilename ?? null);
@@ -57,7 +73,11 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAnalysisError(null);
 
     try {
-      const result = await analyzeProjectRequest(text, options);
+      const effectiveRequested = options?.analysisMode ?? analysisMode;
+      const result = await analyzeProjectRequest(text, {
+        ...options,
+        analysisMode: effectiveRequested,
+      });
       setCurrentAnalysis(result);
       setEditedBrief(result.project_overview);
       setDeliverables(result.deliverables);
@@ -87,6 +107,34 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const message = err instanceof Error ? err.message : 'Could not load analysis.';
       toast.error(message);
       return null;
+    }
+  };
+
+  const refineActiveAnalysis = async (
+    answers: { question_id: string; answer_text: string | null }[]
+  ): Promise<AnalyzeResponse | null> => {
+    if (!currentAnalysis?.history_id) {
+      toast.error('Please run and save an analysis before refining.');
+      return null;
+    }
+    setIsAnalyzing(true);
+    try {
+      const refined = await refineAnalysisById(currentAnalysis.history_id, {
+        analysisMode,
+        answers,
+      });
+      setCurrentAnalysis(refined);
+      setEditedBrief(refined.project_overview);
+      setDeliverables(refined.deliverables);
+      queryClient.invalidateQueries({ queryKey: ['history'] });
+      toast.success(`Refined brief saved as v${refined.analysis_version ?? 2}!`);
+      return refined;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Refinement failed.';
+      toast.error(message);
+      return null;
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -140,13 +188,16 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deliverables,
         draftRequest,
         draftFilename,
+        analysisMode,
         isAnalyzing,
         analysisError,
         setDraftRequest,
         setDraftFilename,
+        setAnalysisMode,
         clearError: () => setAnalysisError(null),
         runAnalysis,
         loadSavedAnalysis,
+        refineActiveAnalysis,
         updateBrief,
         updateDeliverables,
         persistCurrentEdits,
