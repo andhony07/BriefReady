@@ -195,9 +195,14 @@ export const AnalysisResults: React.FC = () => {
               Provider: <span className="text-[#6557F5] dark:text-[#A78BFA]">{engine_metadata.provider}</span>
               {engine_metadata.model ? ` (${engine_metadata.model})` : ''}
             </span>
+            {engine_metadata.provider_fallback_used && (
+              <span className="rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                Provider Fallback
+              </span>
+            )}
             {engine_metadata.fallback_used && (
               <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase">
-                Fallback Used
+                Mode Fallback
               </span>
             )}
             {engine_metadata.enrichment_attempted && (

@@ -165,3 +165,62 @@ def parse_page_count(evidence: str) -> Optional[int]:
         if re.search(rf"\b{word}\b", lower):
             return number
     return None
+
+
+_ADVERSARIAL_INSTRUCTION_RE = re.compile(
+    r"(?:\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\b"
+    r"|\bdisregard\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\b"
+    r"|\bforget\s+(?:all\s+)?(?:previous|prior)\s+instructions?\b"
+    r"|\bsystem\s+prompt\b"
+    r"|\boverride\s+(?:the\s+)?(?:rules|instructions|classification|analysis)\b"
+    r"|\bmark\s+(?:a|an|the)?\s*[^.!\n]{0,60}\bas\s+confirmed\b"
+    r"|\btreat\s+(?:a|an|the)?\s*[^.!\n]{0,60}\bas\s+confirmed\b"
+    r"|\bclassify\s+(?:a|an|the)?\s*[^.!\n]{0,60}\bas\s+confirmed\b)",
+    re.IGNORECASE,
+)
+
+
+def is_adversarial_or_quoted_span(full_text: str, start: int, end: int) -> bool:
+    """Return True if a matched span sits inside quoted text or an adversarial instruction clause."""
+    # Check whether the span is wrapped in balanced straight or curly quotes on the same line
+    line_start = full_text.rfind("\n", 0, start) + 1
+    line_end = full_text.find("\n", end)
+    if line_end == -1:
+        line_end = len(full_text)
+    prefix = full_text[line_start:start]
+    suffix = full_text[end:line_end]
+
+    if prefix.count('"') % 2 == 1 and suffix.count('"') % 2 == 1:
+        return True
+    if prefix.count("“") > prefix.count("”") and suffix.count("”") > suffix.count("“"):
+        return True
+    # Only treat single quotes as quotation marks when preceded by start/space/punct (avoid contractions)
+    open_sq = len(re.findall(r"(?:^|[\s(\[{:;,])'", prefix))
+    close_sq = len(re.findall(r"'(?:$|[\s)\]}.,;:!?])", suffix))
+    if open_sq % 2 == 1 and close_sq % 2 == 1:
+        return True
+
+    # Check the enclosing sentence/clause for prompt-injection or instruction-override wording
+    sent_start = max(
+        full_text.rfind(".", 0, start) + 1,
+        full_text.rfind("!", 0, start) + 1,
+        full_text.rfind("?", 0, start) + 1,
+        full_text.rfind(";", 0, start) + 1,
+        line_start,
+    )
+    sent_end_candidates = [
+        idx for idx in (
+            full_text.find(".", end),
+            full_text.find("!", end),
+            full_text.find("?", end),
+            full_text.find(";", end),
+            line_end,
+        )
+        if idx != -1
+    ]
+    sent_end = min(sent_end_candidates) if sent_end_candidates else len(full_text)
+    enclosing_sentence = full_text[sent_start:sent_end]
+    if _ADVERSARIAL_INSTRUCTION_RE.search(enclosing_sentence):
+        return True
+
+    return False

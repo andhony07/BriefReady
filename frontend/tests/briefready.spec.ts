@@ -210,7 +210,7 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
     await expect(page.getByTestId('save-clarifications')).toBeEnabled();
     await firstAnswer.fill('Deliver it by May 20 with 5 pages and a contact form.');
     await page.getByTestId('save-clarifications').click();
-    await expect(page.getByText(/1 answered/i)).toBeVisible();
+    await expect(page.getByText('1 answered', { exact: true })).toBeVisible();
 
     // Refine brief -> capture exact v2 history_id
     const v2RespPromise = page.waitForResponse(

@@ -17,7 +17,7 @@ def test_health_backward_compatible_and_honest() -> None:
     # Existing v2.2 keys preserved
     assert body["status"] == "ok"
     assert body["database"] == "sqlite"
-    assert body["version"] == "2.2.0"
+    assert body["version"] == "3.0.0"
     engine = body["engine"]
     assert "enabled" in engine
     assert engine["provider"] in ("rule_based_nlp", "nvidia", "openrouter")

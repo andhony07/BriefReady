@@ -87,7 +87,7 @@ def test_api_compatibility_unchanged() -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
-    assert health.json()["version"] == "2.2.0"
+    assert health.json()["version"] == "3.0.0"
 
     res = client.post(
         "/api/analyze",

@@ -38,6 +38,7 @@ export interface EngineMetadata {
   provider: string;
   model: string | null;
   fallback_used: boolean;
+  provider_fallback_used?: boolean;
   fallback_reason: string | null;
   evidence_verified_count: number;
   evidence_rejected_count: number;

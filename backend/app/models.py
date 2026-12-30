@@ -60,6 +60,7 @@ class EngineMetadata(BaseModel):
     provider: str = "rule_based_nlp"
     model: Optional[str] = None
     fallback_used: bool = False
+    provider_fallback_used: bool = False
     fallback_reason: Optional[str] = None
     evidence_verified_count: int = Field(default=0, ge=0)
     evidence_rejected_count: int = Field(default=0, ge=0)

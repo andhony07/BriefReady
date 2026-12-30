@@ -52,9 +52,9 @@ from .models import (
 from .planning import optional_llm_status
 
 app = FastAPI(
-    title="BriefReady 2.2 API",
-    description="Intelligent project planning platform API — rule-based NLP brief analysis, document extraction, SQLite history, and multi-format exports.",
-    version="2.2.0",
+    title="BriefReady 3.0 API",
+    description="Intelligent project planning platform API — deterministic NLP baseline, optional free-tier AI/hybrid enrichment, document extraction, versioned SQLite persistence, and multi-format exports.",
+    version="3.0.0",
 )
 
 _default_origins = (
@@ -201,8 +201,8 @@ def health_check() -> dict:
     engine = _orchestrator.status_summary()
     return {
         "status": "ok",
-        "service": "BriefReady 2.2 API",
-        "version": "2.2.0",
+        "service": "BriefReady 3.0 API",
+        "version": "3.0.0",
         "database": "sqlite",
         "engine": engine,
     }

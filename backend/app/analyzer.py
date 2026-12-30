@@ -7,6 +7,7 @@ import re
 from .brief_generator import generate_deliverables, generate_project_overview
 from .classifier import (
     clean_evidence,
+    is_adversarial_or_quoted_span,
     is_span_conditional,
     is_span_negated,
     parse_page_count,
@@ -404,10 +405,12 @@ def analyze_request(request_text: str) -> AnalyzeResponse:
             )
             break
 
-    # 10. Extract Explicit Budget (if stated)
+    # 10. Extract Explicit Budget (if stated outside quoted or adversarial instructions)
+    found_budget = False
     for pattern in BUDGET_PATTERNS:
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match:
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            if is_adversarial_or_quoted_span(text, match.start(), match.end()):
+                continue
             seen_keys.add("budget")
             confirmed.append(
                 RequirementItem(
@@ -420,6 +423,9 @@ def analyze_request(request_text: str) -> AnalyzeResponse:
                     category="budget",
                 )
             )
+            found_budget = True
+            break
+        if found_budget:
             break
 
     # 11. Detect Vague / Ambiguous Wording
