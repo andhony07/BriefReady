@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Copy, Check, MessageSquareMore, Filter, Save, Sparkles, Loader2 } from 'lucide-react';
+import { Copy, Check, MessageSquareMore, Filter, Save, Sparkles, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { useBrief } from '../context/BriefContext';
 import { EmptyAnalysisState } from './EmptyAnalysisState';
 import { fetchClarifications, saveClarifications } from '../services/api';
@@ -22,31 +22,56 @@ export const ClientQuestions: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [loadingClarifications, setLoadingClarifications] = useState(false);
+  const [clarificationsLoaded, setClarificationsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const activeRequestIdRef = useRef(0);
 
   const analysisId = currentAnalysis?.history_id ?? null;
 
-  useEffect(() => {
-    let active = true;
-    if (!analysisId) {
+  const loadClarifications = useCallback(async (targetId: string | null) => {
+    const reqId = ++activeRequestIdRef.current;
+    if (!targetId) {
       setDraftAnswers({});
+      setLoadError(null);
+      setClarificationsLoaded(false);
+      setLoadingClarifications(false);
       return;
     }
-    fetchClarifications(analysisId)
-      .then((res) => {
-        if (!active) return;
-        const map: Record<string, string> = {};
-        for (const item of res.clarifications) {
-          map[item.question_id] = item.answer_text ?? '';
-        }
-        setDraftAnswers(map);
-      })
-      .catch(() => {
-        // Leave editable drafts blank if not persisted yet
-      });
+    setLoadingClarifications(true);
+    setClarificationsLoaded(false);
+    setLoadError(null);
+    setDraftAnswers({});
+
+    try {
+      const res = await fetchClarifications(targetId);
+      if (reqId !== activeRequestIdRef.current) return;
+      const map: Record<string, string> = {};
+      for (const item of res.clarifications) {
+        map[item.question_id] = item.answer_text ?? '';
+      }
+      setDraftAnswers(map);
+      setClarificationsLoaded(true);
+    } catch (err) {
+      if (reqId !== activeRequestIdRef.current) return;
+      setLoadError(
+        err instanceof Error ? err.message : 'Could not load saved clarification answers.'
+      );
+      setClarificationsLoaded(false);
+    } finally {
+      if (reqId === activeRequestIdRef.current) {
+        setLoadingClarifications(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadClarifications(analysisId);
     return () => {
-      active = false;
+      // Invalidate any in-flight request when analysisId changes or component unmounts
+      activeRequestIdRef.current += 1;
     };
-  }, [analysisId]);
+  }, [analysisId, loadClarifications]);
 
   if (!currentAnalysis) {
     return <EmptyAnalysisState pageName="Client Questions" />;
@@ -65,9 +90,11 @@ export const ClientQuestions: React.FC = () => {
       answer_text: (draftAnswers[q.id] ?? '').trim() || null,
     }));
 
+  const canMutate = Boolean(analysisId) && clarificationsLoaded && !loadingClarifications && !loadError;
+
   const handleSaveAnswers = async () => {
-    if (!analysisId) {
-      toast.error('This analysis is not saved in history yet.');
+    if (!canMutate || !analysisId) {
+      toast.error('Clarification answers must finish loading before saving.');
       return;
     }
     setSaving(true);
@@ -82,6 +109,10 @@ export const ClientQuestions: React.FC = () => {
   };
 
   const handleRefine = async () => {
+    if (!canMutate) {
+      toast.error('Clarification answers must finish loading before refining.');
+      return;
+    }
     if (answeredCount === 0) {
       toast.error('Answer at least one clarification question before refining.');
       return;
@@ -135,7 +166,7 @@ export const ClientQuestions: React.FC = () => {
           <button
             type="button"
             onClick={handleSaveAnswers}
-            disabled={saving || !analysisId}
+            disabled={saving || !canMutate}
             data-testid="save-clarifications"
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E9F1] dark:border-[#262F54] bg-white dark:bg-[#11162C] px-4 py-2 text-xs font-semibold text-[#10152B] dark:text-white hover:border-[#6557F5]/50 disabled:opacity-50"
           >
@@ -145,7 +176,7 @@ export const ClientQuestions: React.FC = () => {
           <button
             type="button"
             onClick={handleRefine}
-            disabled={isAnalyzing || !analysisId || answeredCount === 0}
+            disabled={isAnalyzing || !canMutate || answeredCount === 0}
             data-testid="refine-brief-btn"
             className="inline-flex items-center gap-1.5 rounded-xl gradient-accent px-4 py-2 text-xs font-semibold text-white shadow-glow hover:opacity-95 disabled:opacity-50"
           >
@@ -189,6 +220,33 @@ export const ClientQuestions: React.FC = () => {
           {copiedAll ? 'Copied All Questions' : 'Copy Questions'}
         </button>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          data-testid="clarifications-error"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {loadError} Editing and saving are disabled to prevent overwriting saved answers.
+          </span>
+          <button
+            type="button"
+            onClick={() => loadClarifications(analysisId)}
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-300 dark:border-rose-700 px-2.5 py-1 font-semibold hover:bg-rose-100 dark:hover:bg-rose-900/40"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loadingClarifications && (
+        <p className="text-xs text-[#747B91] dark:text-slate-400">
+          Loading saved clarification answers...
+        </p>
+      )}
 
       {visible.length === 0 ? (
         <div className="br-card p-10 text-center space-y-2">
@@ -255,13 +313,20 @@ export const ClientQuestions: React.FC = () => {
                   <div className="pl-12">
                     <textarea
                       rows={2}
+                      disabled={!canMutate}
                       data-testid={`answer-input-${q.id}`}
                       value={val}
                       onChange={(e) =>
                         setDraftAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
                       }
-                      placeholder="Optional: enter the client's explicit clarification answer..."
-                      className="br-input w-full px-3 py-2 text-xs sm:text-sm"
+                      placeholder={
+                        loadingClarifications
+                          ? 'Loading saved clarification answers...'
+                          : loadError
+                          ? 'Editing disabled until saved answers load successfully.'
+                          : "Optional: enter the client's explicit clarification answer..."
+                      }
+                      className="br-input w-full px-3 py-2 text-xs sm:text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 )}

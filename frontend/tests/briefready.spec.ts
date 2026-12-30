@@ -186,4 +186,131 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
     await expect(page.getByTestId('mobile-menu-button')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-mobile-dashboard.png'), fullPage: false });
   });
+
+  test('7. Phase 6: Clarification persistence, brief refinement & version lineage', async ({ page }) => {
+    await page.goto('/analyze');
+    await page.locator('#request-input').fill('Build a modern website quickly for my business.');
+
+    const v1RespPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/analyze') && r.request().method() === 'POST'
+    );
+    await page.getByTestId('submit-analyze').click();
+    const v1Json = await (await v1RespPromise).json();
+    const v1Id: string = v1Json.history_id;
+    expect(v1Id).toBeTruthy();
+
+    await expect(page).toHaveURL(/\/results/);
+    await expect(page.getByText('v1', { exact: true }).first()).toBeVisible();
+
+    // Go to Client Questions, wait for load, answer first question, save
+    await page.getByRole('link', { name: 'Client Questions' }).click();
+    await expect(page).toHaveURL(/\/questions/);
+    const firstAnswer = page.locator('[data-testid^="answer-input-"]').first();
+    await firstAnswer.waitFor({ state: 'visible' });
+    await expect(page.getByTestId('save-clarifications')).toBeEnabled();
+    await firstAnswer.fill('Deliver it by May 20 with 5 pages and a contact form.');
+    await page.getByTestId('save-clarifications').click();
+    await expect(page.getByText(/1 answered/i)).toBeVisible();
+
+    // Refine brief -> capture exact v2 history_id
+    const v2RespPromise = page.waitForResponse(
+      (r) => r.url().includes(`/api/analyses/${v1Id}/refine`) && r.request().method() === 'POST'
+    );
+    await page.getByTestId('refine-brief-btn').click();
+    const v2Json = await (await v2RespPromise).json();
+    const v2Id: string = v2Json.history_id;
+    expect(v2Id).toBeTruthy();
+
+    await expect(page).toHaveURL(/\/results/);
+    await expect(page.getByText('Refined Version')).toBeVisible();
+    await expect(page.getByText('v2', { exact: true }).first()).toBeVisible();
+
+    // History shows both Original (v1) and Refined (v2) with exact delete controls
+    await page.getByRole('link', { name: 'Analysis History' }).click();
+    await expect(page).toHaveURL(/\/history/);
+    await expect(page.getByTestId(`delete-history-${v1Id}`)).toBeVisible();
+    await expect(page.getByTestId(`delete-history-${v2Id}`)).toBeVisible();
+    await expect(page.getByText('Original', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Refined', { exact: true }).first()).toBeVisible();
+
+    // Delete ONLY the exact two records created by this test (never unrelated user data)
+    await page.getByTestId(`delete-history-${v2Id}`).click();
+    await expect(page.getByTestId(`delete-history-${v2Id}`)).toHaveCount(0);
+    await page.getByTestId(`delete-history-${v1Id}`).click();
+    await expect(page.getByTestId(`delete-history-${v1Id}`)).toHaveCount(0);
+  });
+
+  test('8. Phase 6: Clarification load failure disables inputs & Dashboard error never shows empty state', async ({
+    page,
+  }) => {
+    // Part A: Dashboard history API error hides empty-history message, shows '—' KPIs, and Retry refetches
+    let failHistory = true;
+    await page.route('**/api/history*', async (route) => {
+      if (failHistory) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Simulated history failure' }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('recent-analyses-error')).toBeVisible();
+    await expect(page.getByText('Your history is empty')).toHaveCount(0);
+    await expect(page.getByTestId('kpi-saved-analyses')).toContainText('—');
+
+    failHistory = false;
+    const retryReq = page.waitForRequest((req) => req.url().includes('/api/history'));
+    await page.getByTestId('recent-analyses-retry').click();
+    await retryReq;
+    await expect(page.getByTestId('recent-analyses-error')).toHaveCount(0);
+    await page.unroute('**/api/history*');
+
+    // Part B: Clarification load failure disables all inputs, Save Answers, and Refine Brief; Retry recovers
+    await page.goto('/analyze');
+    await page.locator('#request-input').fill('Build a modern website quickly for my business.');
+    const analyzeResp = page.waitForResponse(
+      (r) => r.url().includes('/api/analyze') && r.request().method() === 'POST'
+    );
+    await page.getByTestId('submit-analyze').click();
+    const createdId: string = (await (await analyzeResp).json()).history_id;
+    await expect(page).toHaveURL(/\/results/);
+
+    let failClar = true;
+    await page.route(`**/api/analyses/${createdId}/clarifications`, async (route) => {
+      if (failClar) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Simulated clarification load failure' }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.getByRole('link', { name: 'Client Questions' }).click();
+    await expect(page.getByTestId('clarifications-error')).toBeVisible();
+    const firstInput = page.locator('[data-testid^="answer-input-"]').first();
+    await expect(firstInput).toBeDisabled();
+    await expect(page.getByTestId('save-clarifications')).toBeDisabled();
+    await expect(page.getByTestId('refine-brief-btn')).toBeDisabled();
+
+    // Retry loads real clarifications and re-enables editing & saving
+    failClar = false;
+    await page.getByTestId('clarifications-error').getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByTestId('clarifications-error')).toHaveCount(0);
+    await expect(firstInput).toBeEnabled();
+    await expect(page.getByTestId('save-clarifications')).toBeEnabled();
+    await page.unroute(`**/api/analyses/${createdId}/clarifications`);
+
+    // Clean up exact record created by this test
+    await page.getByRole('link', { name: 'Analysis History' }).click();
+    await expect(page.getByTestId(`delete-history-${createdId}`)).toBeVisible();
+    await page.getByTestId(`delete-history-${createdId}`).click();
+    await expect(page.getByTestId(`delete-history-${createdId}`)).toHaveCount(0);
+  });
 });
