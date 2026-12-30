@@ -116,9 +116,20 @@ export const AnalysisHistory: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <h3 className="text-sm font-bold text-[#10152B] dark:text-white">{r.title}</h3>
+                  <span className="rounded-full bg-[#10152B] dark:bg-[#29265F] px-2 py-0.5 text-[10px] font-bold text-white">
+                    v{r.analysis_version ?? 1}
+                  </span>
                   <span className="rounded-full bg-[#6557F5]/10 px-2 py-0.5 text-[10px] font-bold text-[#6557F5] dark:text-[#A78BFA]">
                     {r.clarity_score}% Clarity
                   </span>
+                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:text-slate-300">
+                    {r.effective_mode ?? 'rule_based'}
+                  </span>
+                  {r.parent_analysis_id && (
+                    <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Refined
+                    </span>
+                  )}
                   {r.source_filename && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#747B91] dark:text-slate-400">
                       <FileText className="h-3 w-3" /> {r.source_filename}

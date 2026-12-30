@@ -10,6 +10,7 @@ import type {
 import {
   analyzeProjectRequest,
   fetchHistoryItem,
+  refineAnalysisById,
   updateHistoryItem,
 } from '../services/api';
 
@@ -35,6 +36,9 @@ interface BriefContextValue {
     }
   ) => Promise<AnalyzeResponse | null>;
   loadSavedAnalysis: (id: string) => Promise<AnalyzeResponse | null>;
+  refineActiveAnalysis: (
+    answers: { question_id: string; answer_text: string | null }[]
+  ) => Promise<AnalyzeResponse | null>;
   updateBrief: (updated: ProjectOverview) => void;
   updateDeliverables: (updated: DeliverableItem[]) => void;
   persistCurrentEdits: () => Promise<void>;
@@ -106,6 +110,34 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const refineActiveAnalysis = async (
+    answers: { question_id: string; answer_text: string | null }[]
+  ): Promise<AnalyzeResponse | null> => {
+    if (!currentAnalysis?.history_id) {
+      toast.error('Please run and save an analysis before refining.');
+      return null;
+    }
+    setIsAnalyzing(true);
+    try {
+      const refined = await refineAnalysisById(currentAnalysis.history_id, {
+        analysisMode,
+        answers,
+      });
+      setCurrentAnalysis(refined);
+      setEditedBrief(refined.project_overview);
+      setDeliverables(refined.deliverables);
+      queryClient.invalidateQueries({ queryKey: ['history'] });
+      toast.success(`Refined brief saved as v${refined.analysis_version ?? 2}!`);
+      return refined;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Refinement failed.';
+      toast.error(message);
+      return null;
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const updateBrief = (updated: ProjectOverview) => {
     setEditedBrief(updated);
   };
@@ -165,6 +197,7 @@ export const BriefProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         clearError: () => setAnalysisError(null),
         runAnalysis,
         loadSavedAnalysis,
+        refineActiveAnalysis,
         updateBrief,
         updateDeliverables,
         persistCurrentEdits,

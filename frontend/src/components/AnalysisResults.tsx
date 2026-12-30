@@ -147,9 +147,19 @@ export const AnalysisResults: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-[#6557F5] dark:text-[#A78BFA] mb-1">
-            Analysis Results
-          </p>
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#6557F5] dark:text-[#A78BFA]">
+              Analysis Results
+            </p>
+            <span className="rounded-full bg-[#10152B] dark:bg-[#29265F] text-white px-2 py-0.5 text-[10px] font-bold">
+              v{currentAnalysis.analysis_version ?? 1}
+            </span>
+            {currentAnalysis.parent_analysis_id && (
+              <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[10px] font-bold uppercase">
+                Refined Version
+              </span>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#10152B] dark:text-white">
             {editedBrief.title}
           </h1>

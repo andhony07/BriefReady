@@ -179,6 +179,10 @@ export interface AnalyzeResponse {
   ai_suggestions?: EnrichmentFinding[];
   ai_disagreements?: EnrichmentFinding[];
   rejected_ai_findings?: RejectedFinding[];
+  project_id?: string | null;
+  parent_analysis_id?: string | null;
+  analysis_version?: number;
+  refined_input?: string | null;
 }
 
 export interface SampleExample {
@@ -198,6 +202,9 @@ export interface UploadExtractResponse {
 
 export interface HistoryListItem {
   id: string;
+  project_id?: string | null;
+  parent_analysis_id?: string | null;
+  analysis_version?: number;
   created_at: string;
   updated_at: string;
   title: string;
@@ -208,6 +215,35 @@ export interface HistoryListItem {
   confirmed_count: number;
   unclear_count: number;
   missing_count: number;
+  requested_mode?: string;
+  effective_mode?: string;
+  provider_name?: string;
+  fallback_used?: boolean;
+  enrichment_attempted?: boolean;
+  enrichment_succeeded?: boolean;
+}
+
+export interface ClarificationItem {
+  id: string;
+  analysis_id: string;
+  project_id: string;
+  question_id: string;
+  question_text: string;
+  category: string;
+  priority: string;
+  rationale: string;
+  answer_text: string | null;
+  is_answered: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClarificationResponse {
+  analysis_id: string;
+  total_count: number;
+  answered_count: number;
+  unanswered_count: number;
+  clarifications: ClarificationItem[];
 }
 
 export interface HealthResponse {

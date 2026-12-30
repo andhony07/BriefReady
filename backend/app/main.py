@@ -22,9 +22,13 @@ from .database import (
     clear_all_analyses,
     delete_analysis,
     get_analysis,
+    get_latest_project_analysis,
     init_db,
     list_analyses,
+    list_clarifications,
+    list_project_versions,
     save_analysis,
+    save_clarification_answers,
     update_analysis,
 )
 from .document_parser import (
@@ -36,10 +40,12 @@ from .export_service import build_docx_report, build_markdown_report
 from .models import (
     AnalyzeRequest,
     AnalyzeResponse,
+    ClarificationAnswersRequest,
     EngineMetadata,
     ExportPayload,
     HistoryListItem,
     HistoryUpdateRequest,
+    RefineAnalysisRequest,
     SampleExample,
     UploadExtractResponse,
 )
@@ -229,6 +235,9 @@ def analyze_endpoint(payload: AnalyzeRequest, request: Request) -> AnalyzeRespon
             dumped = result.model_dump()
             history_id = save_analysis(dumped, source_filename=payload.source_filename)
             result.history_id = history_id
+            result.project_id = dumped.get("project_id")
+            result.parent_analysis_id = dumped.get("parent_analysis_id")
+            result.analysis_version = int(dumped.get("analysis_version") or 1)
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -308,6 +317,127 @@ def clear_history() -> dict:
     """Clear all saved analyses from SQLite."""
     count = clear_all_analyses()
     return {"cleared": True, "removed_count": count}
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: Versioning, Clarifications & Brief Refinement Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/projects/{project_id}/versions", response_model=list[HistoryListItem])
+def get_project_versions(project_id: str) -> list[HistoryListItem]:
+    """Retrieve all analysis versions for a project ordered oldest to newest."""
+    versions = list_project_versions(project_id)
+    if not versions:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return [HistoryListItem(**row) for row in versions]
+
+
+@app.get("/api/projects/{project_id}/latest")
+def get_project_latest(project_id: str) -> dict:
+    """Retrieve the latest refined analysis version for a project."""
+    record = get_latest_project_analysis(project_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return record
+
+
+@app.get("/api/analyses/{analysis_id}/clarifications")
+def get_analysis_clarifications(analysis_id: str) -> dict:
+    """Return persistent clarification questions and answered/unanswered counts."""
+    items = list_clarifications(analysis_id)
+    if items is None:
+        raise HTTPException(status_code=404, detail="Analysis not found.")
+    answered = sum(1 for i in items if i["is_answered"])
+    return {
+        "analysis_id": analysis_id,
+        "total_count": len(items),
+        "answered_count": answered,
+        "unanswered_count": len(items) - answered,
+        "clarifications": items,
+    }
+
+
+@app.put("/api/analyses/{analysis_id}/clarifications")
+def update_analysis_clarifications(analysis_id: str, payload: ClarificationAnswersRequest) -> dict:
+    """Save or update clarification answers for an analysis."""
+    try:
+        updated = save_clarification_answers(
+            analysis_id,
+            [a.model_dump() for a in payload.answers],
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    answered = sum(1 for i in updated if i["is_answered"])
+    return {
+        "analysis_id": analysis_id,
+        "total_count": len(updated),
+        "answered_count": answered,
+        "unanswered_count": len(updated) - answered,
+        "clarifications": updated,
+    }
+
+
+@app.post("/api/analyses/{analysis_id}/refine", response_model=AnalyzeResponse)
+def refine_analysis(
+    analysis_id: str,
+    payload: RefineAnalysisRequest,
+    request: Request,
+) -> AnalyzeResponse:
+    """Create a NEW analysis version combining preserved original brief + answered clarifications."""
+    parent = get_analysis(analysis_id)
+    if not parent:
+        raise HTTPException(status_code=404, detail="Parent analysis not found.")
+
+    if payload.answers:
+        try:
+            save_clarification_answers(
+                analysis_id,
+                [a.model_dump() for a in payload.answers],
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    clarifications = list_clarifications(analysis_id) or []
+    answered_items = [c for c in clarifications if c["is_answered"] and c.get("answer_text")]
+    if not answered_items:
+        raise HTTPException(
+            status_code=422,
+            detail="Please provide at least one clarification answer before refining the brief.",
+        )
+
+    if payload.analysis_mode in ("ai", "hybrid"):
+        _enforce_ai_rate_limit(request)
+
+    original_request = str(parent.get("original_request") or "").strip()
+    clarification_lines = [
+        f"Clarification ({c['category']}): {c['answer_text'].strip()}"
+        for c in answered_items
+    ]
+    refined_input = f"{original_request}\n\nClient clarifications:\n" + "\n".join(clarification_lines)
+
+    result = _orchestrator.analyze(
+        refined_input,
+        requested_mode=payload.analysis_mode,
+    )
+    result.source_filename = parent.get("source_filename")
+
+    dumped = result.model_dump()
+    new_id = save_analysis(
+        dumped,
+        source_filename=parent.get("source_filename"),
+        project_id=parent.get("project_id") or analysis_id,
+        parent_analysis_id=analysis_id,
+        original_request_override=original_request,
+        refined_input=refined_input,
+    )
+
+    result.history_id = new_id
+    result.project_id = dumped.get("project_id")
+    result.parent_analysis_id = analysis_id
+    result.analysis_version = int(dumped.get("analysis_version") or 1)
+    result.original_request = original_request
+    result.refined_input = refined_input
+    return result
 
 
 @app.post("/api/export/markdown")

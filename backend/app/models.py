@@ -262,6 +262,11 @@ class AnalyzeResponse(BaseModel):
     ai_suggestions: list[EnrichmentFinding] = Field(default_factory=list)
     ai_disagreements: list[EnrichmentFinding] = Field(default_factory=list)
     rejected_ai_findings: list[RejectedFinding] = Field(default_factory=list)
+    # BriefReady 3.0 Phase 5 additive versioning & refinement lineage
+    project_id: Optional[str] = None
+    parent_analysis_id: Optional[str] = None
+    analysis_version: int = 1
+    refined_input: Optional[str] = None
 
 
 class SampleExample(BaseModel):
@@ -287,6 +292,9 @@ class HistoryListItem(BaseModel):
     """Summary metadata row for GET /api/history."""
 
     id: str
+    project_id: Optional[str] = None
+    parent_analysis_id: Optional[str] = None
+    analysis_version: int = 1
     created_at: str
     updated_at: str
     title: str
@@ -297,6 +305,49 @@ class HistoryListItem(BaseModel):
     confirmed_count: int
     unclear_count: int
     missing_count: int
+    requested_mode: str = "rule_based"
+    effective_mode: str = "rule_based"
+    provider_name: str = "rule_based_nlp"
+    fallback_used: bool = False
+    enrichment_attempted: bool = False
+    enrichment_succeeded: bool = False
+
+
+class ClarificationItem(BaseModel):
+    """Persistent client clarification question & optional editable answer."""
+
+    id: str
+    analysis_id: str
+    project_id: str
+    question_id: str
+    question_text: str
+    category: str
+    priority: str
+    rationale: str
+    answer_text: Optional[str] = None
+    is_answered: bool = False
+    created_at: str
+    updated_at: str
+
+
+class ClarificationAnswerInput(BaseModel):
+    """Single answer update entry."""
+
+    question_id: str = Field(..., min_length=1, max_length=64)
+    answer_text: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ClarificationAnswersRequest(BaseModel):
+    """Batch save/update clarification answers for an analysis."""
+
+    answers: list[ClarificationAnswerInput] = Field(..., min_length=1, max_length=100)
+
+
+class RefineAnalysisRequest(BaseModel):
+    """Create a new refined analysis version from original brief + explicit answers."""
+
+    analysis_mode: AnalysisMode = "rule_based"
+    answers: Optional[list[ClarificationAnswerInput]] = None
 
 
 class HistoryUpdateRequest(BaseModel):
