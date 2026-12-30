@@ -63,6 +63,19 @@ class ProviderOrchestrator:
             else max(0.2, float(os.getenv("BRIEFREADY_MIN_PROVIDER_BUDGET_SECONDS", "2.5")))
         )
         self._semaphore = threading.Semaphore(self._max_concurrency)
+        # Always reserve buffer time for deterministic fallback and response serialization
+        self._fallback_reserve = min(1.5, max(0.05, self._total_deadline * 0.1))
+
+    def _primary_budget(self, remaining: float, has_secondary: bool) -> float:
+        """Compute bounded primary provider timeout without starving secondary failover."""
+        usable = max(0.0, remaining - self._fallback_reserve)
+        if has_secondary and usable >= self._min_budget * 2:
+            return round(usable * 0.55, 2)
+        return round(usable, 2)
+
+    def _secondary_budget(self, remaining: float) -> float:
+        """Compute bounded secondary provider timeout reserving fallback buffer."""
+        return round(max(0.0, remaining - self._fallback_reserve), 2)
 
     def _get_nvidia(self) -> NvidiaProvider:
         return self._nvidia if self._nvidia is not None else NvidiaProvider()
@@ -168,13 +181,16 @@ class ProviderOrchestrator:
         try:
             # Primary: NVIDIA NIM compact enrichment
             nv = self._get_nvidia()
+            or_prov, or_error = self._get_openrouter()
+            has_secondary = bool(or_prov is not None and or_prov.is_configured and not or_error)
             remaining = deadline - time.monotonic()
-            if nv.is_configured and remaining >= self._min_budget:
+            nv_budget = self._primary_budget(remaining, has_secondary=has_secondary)
+            if nv.is_configured and nv_budget >= self._min_budget:
                 try:
                     enrichment = nv.enrich(
                         request_text,
                         compact_baseline,
-                        timeout_seconds=remaining,
+                        timeout_seconds=nv_budget,
                     )
                     merged = merge_enrichment(baseline, enrichment, request_text)
                     elapsed_ms = int(round((time.perf_counter() - started) * 1000))
@@ -205,21 +221,21 @@ class ProviderOrchestrator:
                 failure_reasons.append("nvidia: skipped (insufficient deadline budget)")
 
             # Secondary: OpenRouter free-only compact enrichment
-            or_prov, or_error = self._get_openrouter()
             remaining = deadline - time.monotonic()
+            or_budget = self._secondary_budget(remaining)
             if or_error:
                 failure_reasons.append(f"openrouter: {or_error}")
             elif or_prov is not None and or_prov.is_configured:
-                if remaining < self._min_budget:
+                if or_budget < self._min_budget:
                     failure_reasons.append(
-                        f"openrouter: skipped (only {remaining:.2f}s left in total deadline)"
+                        f"openrouter: skipped (only {max(0.0, or_budget):.2f}s usable budget left in total deadline)"
                     )
                 else:
                     try:
                         enrichment = or_prov.enrich(
                             request_text,
                             compact_baseline,
-                            timeout_seconds=remaining,
+                            timeout_seconds=or_budget,
                         )
                         merged = merge_enrichment(baseline, enrichment, request_text)
                         elapsed_ms = int(round((time.perf_counter() - started) * 1000))
@@ -302,10 +318,13 @@ class ProviderOrchestrator:
         try:
             # Primary AI provider: NVIDIA NIM
             nv = self._get_nvidia()
+            or_prov, or_error = self._get_openrouter()
+            has_secondary = bool(or_prov is not None and or_prov.is_configured and not or_error)
             remaining = deadline - time.monotonic()
-            if nv.is_configured and remaining >= self._min_budget:
+            nv_budget = self._primary_budget(remaining, has_secondary=has_secondary)
+            if nv.is_configured and nv_budget >= self._min_budget:
                 try:
-                    raw = nv.analyze(request_text, timeout_seconds=remaining)
+                    raw = nv.analyze(request_text, timeout_seconds=nv_budget)
                     report = apply_guardrails(raw, request_text, baseline)
                     elapsed_ms = int(round((time.perf_counter() - started) * 1000))
                     report.response.engine_metadata = EngineMetadata(
@@ -330,18 +349,18 @@ class ProviderOrchestrator:
                 failure_reasons.append("nvidia: skipped (insufficient deadline budget)")
 
             # Secondary AI provider: OpenRouter (strictly free models only)
-            or_prov, or_error = self._get_openrouter()
             remaining = deadline - time.monotonic()
+            or_budget = self._secondary_budget(remaining)
             if or_error:
                 failure_reasons.append(f"openrouter: {or_error}")
             elif or_prov is not None and or_prov.is_configured:
-                if remaining < self._min_budget:
+                if or_budget < self._min_budget:
                     failure_reasons.append(
-                        f"openrouter: skipped (only {remaining:.2f}s left in total deadline)"
+                        f"openrouter: skipped (only {max(0.0, or_budget):.2f}s usable budget left in total deadline)"
                     )
                 else:
                     try:
-                        raw = or_prov.analyze(request_text, timeout_seconds=remaining)
+                        raw = or_prov.analyze(request_text, timeout_seconds=or_budget)
                         report = apply_guardrails(raw, request_text, baseline)
                         elapsed_ms = int(round((time.perf_counter() - started) * 1000))
                         report.response.engine_metadata = EngineMetadata(

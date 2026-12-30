@@ -358,8 +358,9 @@ CONTEXT_RULES: tuple[PatternRule, ...] = (
 )
 
 SPECIFIC_AUDIENCE_PATTERNS: tuple[str, ...] = (
-    r"\btarget(?:ed\s+at|\s+audience\s*(?:is|:))\s+[^.,;]+",
-    r"\b(?:for|aimed\s+at|serving)\s+(?:students|teachers|doctors|patients|customers|clients|developers|freelancers|designers|families|parents|teenagers|seniors|tourists|travelers|b2b\s+\w+|b2c\s+\w+|enterprise\s+\w+|small\s+businesses|local\s+customers|real\s+estate\s+agents|fitness\s+enthusiasts|restaurant\s+owners)\b",
+    r"\btarget(?:ed\s+at|\s+audience\s*(?:is|:))\s+[^.\n]+",
+    r"\b(?:adults|users|customers|shoppers|buyers|people|audience|consumers|young\s+adults|professionals|students)\s+(?:aged|between\s+ages?|ages?)\s+\d{1,3}\s*(?:[-–—]|to)\s*\d{1,3}[^.\n]*",
+    r"\b(?:for|aimed\s+at|serving)\s+(?:students|teachers|doctors|patients|customers|clients|developers|freelancers|designers|families|parents|teenagers|seniors|tourists|travelers|adults|shoppers|buyers|b2b\s+\w+|b2c\s+\w+|enterprise\s+\w+|small\s+businesses|local\s+customers|real\s+estate\s+agents|fitness\s+enthusiasts|restaurant\s+owners)\b",
 )
 
 # ---------------------------------------------------------------------------
@@ -367,10 +368,10 @@ SPECIFIC_AUDIENCE_PATTERNS: tuple[str, ...] = (
 # ---------------------------------------------------------------------------
 
 CONTENT_PROVIDER_PATTERNS: tuple[str, ...] = (
-    r"\b(?:i|we|our\s+team|the\s+client|you)\s+will\s+(?:provide|supply|send|write|create)\s+(?:all\s+|the\s+)?(?:content|copy|text|images|photos|assets|videos|branding|logo)\b",
+    r"\b(?:i|we|our\s+team|the\s+client|client|you)\s+(?:will\s+)?(?:provide[sd]?|supply|supplies|supplied|send[s]?|write[s]?|create[sd]?)\s+(?:all\s+|the\s+|our\s+)?(?:logo|brand(?:ing)?|product\s+images?|product\s+descriptions?|content|copy|text|images?|photos?|assets?|videos?)[^.\n]*",
     r"\bcopywriting\s+(?:is\s+)?(?:included|provided|needed)\b",
     r"\bassets\s+(?:will\s+be\s+)?(?:provided|supplied|ready)\b",
-    r"\busing\s+(?:our|my)\s+existing\s+(?:content|copy|assets|branding)\b",
+    r"\busing\s+(?:our|my)\s+existing\s+(?:content|copy|assets|branding|logo|images)\b",
 )
 
 ACCEPTANCE_CRITERIA_PATTERNS: tuple[str, ...] = (

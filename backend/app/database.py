@@ -417,6 +417,63 @@ def save_clarification_answers(
     return result or []
 
 
+def _stable_clarification_key(item: dict[str, Any]) -> str:
+    """Derive a stable key across analysis versions where positional q-1 IDs may shift."""
+    category = str(item.get("category") or "").strip().lower()
+    question_text = " ".join(str(item.get("question_text") or "").strip().lower().split())
+    if question_text:
+        return f"{category}::{question_text}"
+    return f"id::{str(item.get('question_id') or '').strip().lower()}"
+
+
+def list_lineage_clarifications(
+    analysis_id: str,
+    *,
+    db_path: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Return merged answered clarifications across the full ancestor lineage (oldest -> newest).
+
+    - Walks `parent_analysis_id` upward safely (handles missing/deleted ancestors and cycles).
+    - Merges answers by stable canonical question key so positional IDs (`q-1`, `q-2`) never collide.
+    - Latest non-empty answer wins for the same question; unrelated earlier answers are preserved.
+    - Never mutates historical analysis or clarification rows.
+    """
+    init_db(db_path)
+    lineage_ids: list[str] = []
+    visited: set[str] = set()
+    current_id: Optional[str] = analysis_id
+
+    with _get_connection(db_path) as conn:
+        while current_id and current_id not in visited:
+            visited.add(current_id)
+            row = conn.execute(
+                "SELECT id, parent_analysis_id FROM analyses WHERE id = ?",
+                (current_id,),
+            ).fetchone()
+            if not row:
+                # Missing or deleted ancestor — stop gracefully without failing refinement
+                break
+            lineage_ids.append(row["id"])
+            current_id = row["parent_analysis_id"]
+
+    # Process from oldest ancestor to immediate parent so newer non-empty answers win
+    merged: dict[str, dict[str, Any]] = {}
+    for aid in reversed(lineage_ids):
+        items = list_clarifications(aid, db_path=db_path) or []
+        for item in items:
+            raw_answer = item.get("answer_text")
+            answer_text = raw_answer.strip() if isinstance(raw_answer, str) else ""
+            if not item.get("is_answered") or not answer_text:
+                continue
+            key = _stable_clarification_key(item)
+            entry = dict(item)
+            entry["answer_text"] = answer_text
+            entry["stable_key"] = key
+            merged[key] = entry
+
+    return list(merged.values())
+
+
 def delete_analysis(record_id: str, *, db_path: Optional[Path] = None) -> bool:
     """Delete a single analysis record and its cascaded clarifications."""
     init_db(db_path)

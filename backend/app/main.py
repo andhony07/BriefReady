@@ -26,6 +26,7 @@ from .database import (
     init_db,
     list_analyses,
     list_clarifications,
+    list_lineage_clarifications,
     list_project_versions,
     save_analysis,
     save_clarification_answers,
@@ -397,8 +398,7 @@ def refine_analysis(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    clarifications = list_clarifications(analysis_id) or []
-    answered_items = [c for c in clarifications if c["is_answered"] and c.get("answer_text")]
+    answered_items = list_lineage_clarifications(analysis_id)
     if not answered_items:
         raise HTTPException(
             status_code=422,
