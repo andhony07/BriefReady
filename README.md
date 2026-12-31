@@ -1,3 +1,4 @@
+
 # BriefReady 3.0
 
 ### From Unclear Briefs to Clear Project Blueprints.
@@ -33,6 +34,48 @@ The platform helps users:
 - Prepare clarification questions before development.
 - Organise project execution into structured stages.
 - Export project documentation.
+
+---
+
+## Screenshots
+
+Explore the BriefReady interface and its main workflows.
+
+### Homepage
+
+<p align="center">
+  <img src="docs/screenshots/homepage.png" alt="BriefReady Homepage" width="850">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/homepage-details.png" alt="BriefReady Homepage Details" width="850">
+</p>
+
+### Dashboard
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-overview.png" alt="BriefReady Dashboard Overview" width="850">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-details.png" alt="BriefReady Dashboard Details" width="850">
+</p>
+
+### Analysis Workspace
+
+<p align="center">
+  <img src="docs/screenshots/new-analysis.png" alt="BriefReady New Analysis Workspace" width="850">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/analysis-results.png" alt="BriefReady Analysis Results" width="850">
+</p>
+
+### Project Roadmap
+
+<p align="center">
+  <img src="docs/screenshots/project-roadmap.png" alt="BriefReady Project Roadmap" width="850">
+</p>
 
 ---
 
@@ -213,20 +256,26 @@ Tasks include provenance classifications and phase dependencies. Inferred tasks 
 
 ## Live Demo
 
-**Application:** https://briefready-web-7tu3.onrender.com/
+**Frontend:**
+https://briefready-web-7tu3.onrender.com/
 
-**Backend API:** https://briefready-api-smxm.onrender.com/
+**Backend API:**
+https://briefready-api-smxm.onrender.com
 
-**Health endpoint:** https://briefready-api-smxm.onrender.com/api/health
+**Health Endpoint:**
+https://briefready-api-smxm.onrender.com/api/health
 
-The hosted public demo runs in stateless demo mode.
+The public deployment uses demo mode.
 
-- Database persistence is disabled.
-- History and persistence-dependent operations are restricted.
-- Analysis, document processing, and supported exports remain available.
-- AI provider availability depends on the configured provider and free-tier service limits.
+### Public Demo Limitations
 
-Render free-tier services may spin down after inactivity, causing a delay on the first request.
+- Project history is not persistently stored.
+- Dashboard history and analytics may be empty.
+- Uploaded document contents are processed in memory.
+- AI availability depends on configured provider availability and free-tier limits.
+- The rule-based analysis mode remains available as the deterministic fallback.
+
+The public demo is designed to allow visitors to explore the analysis and project-planning workflow without relying on persistent storage.
 
 ---
 
@@ -234,147 +283,179 @@ Render free-tier services may spin down after inactivity, causing a delay on the
 
 ### Prerequisites
 
-- Python 3.10+
-- Node.js and npm
-- Git
+- Node.js 18 or later.
+- Python 3.10 or later.
+- Git.
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/andhony07/BriefReady.git
 cd BriefReady
 ```
 
-### 2. Configure the backend
+### 2. Backend Setup
 
-```bash
-cd backend
+Create and activate a virtual environment.
 
+**Windows PowerShell:**
+
+```powershell
 python -m venv .venv
-```
-
-Activate the virtual environment.
-
-**Windows:**
-
-```bash
-.venv\Scripts\activate
+.\.venv\Scripts\Activate.ps1
 ```
 
 **Linux / macOS:**
 
 ```bash
+python -m venv .venv
 source .venv/bin/activate
 ```
 
-Install dependencies:
+Install backend dependencies:
 
 ```bash
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-Configure environment variables using the provided example configuration and the instructions in `SETUP.md`.
-
-### 3. Start the backend
+Start the backend:
 
 ```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload
 ```
 
-Backend API: http://127.0.0.1:8000
+Backend runs at:
 
-### 4. Start the frontend
+`http://127.0.0.1:8000`
 
-Open a second terminal:
+API documentation:
+
+`http://127.0.0.1:8000/docs`
+
+### 3. Frontend Setup
+
+Open another terminal and navigate to the frontend directory:
 
 ```bash
 cd frontend
 npm install
-npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Frontend: http://127.0.0.1:5173
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open the local frontend URL displayed by Vite, typically:
+
+`http://localhost:5173`
 
 ---
 
 ## Environment Configuration
 
-BriefReady supports optional AI provider configuration.
+Backend environment variables can be configured using a `.env` file or the deployment platform's environment settings.
 
 | Variable | Purpose |
 |---|---|
-| `BRIEFREADY_NVIDIA_API_KEY` | NVIDIA NIM API credentials |
-| `BRIEFREADY_NVIDIA_MODEL` | NVIDIA model selection |
-| `BRIEFREADY_OPENROUTER_API_KEY` | OpenRouter API credentials |
-| `BRIEFREADY_OPENROUTER_MODEL` | OpenRouter model selection |
-| `BRIEFREADY_DEMO_MODE` | Enables stateless public demo mode |
-| `BRIEFREADY_ALLOWED_ORIGINS` | Configures permitted frontend origins |
+| `BRIEFREADY_ALLOWED_ORIGINS` | Allowed frontend origins for CORS. |
+| `BRIEFREADY_NVIDIA_API_KEY` | NVIDIA NIM API key. |
+| `BRIEFREADY_NVIDIA_MODEL` | NVIDIA model identifier. |
+| `BRIEFREADY_OPENROUTER_API_KEY` | Optional OpenRouter API key. |
+| `BRIEFREADY_OPENROUTER_MODEL` | OpenRouter model identifier. |
+| `BRIEFREADY_DEMO_MODE` | Enables public demo restrictions. |
+| `BRIEFREADY_TRUSTED_PROXY_HOPS` | Trusted reverse-proxy hop configuration. |
 
-See `.env.example` and `SETUP.md` for the complete configuration.
+Example:
 
-**Security:** Never commit API keys, credentials, or production secrets to GitHub.
+```env
+BRIEFREADY_ALLOWED_ORIGINS=http://localhost:5173
+BRIEFREADY_DEMO_MODE=false
+
+BRIEFREADY_NVIDIA_API_KEY=your_nvidia_api_key
+BRIEFREADY_NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
+
+BRIEFREADY_OPENROUTER_API_KEY=your_openrouter_api_key
+BRIEFREADY_OPENROUTER_MODEL=openrouter/free
+```
+
+**Security notes:**
+
+- Never commit API keys or secrets to Git.
+- Keep production credentials in the deployment platform's environment settings.
+- Do not expose backend API keys in frontend environment variables.
+- Use the rule-based mode without external AI credentials when appropriate.
 
 ---
 
 ## Testing
 
-The project includes automated backend, NLP, provider, security, and frontend end-to-end tests.
+BriefReady includes backend, frontend, and end-to-end test coverage.
 
-Run backend tests:
+### Backend Tests
 
 ```bash
-cd backend
-pytest -q
+pytest
 ```
 
-Run frontend checks:
+### Frontend TypeScript Check
 
 ```bash
-cd frontend
 npx tsc --noEmit
+```
+
+### Frontend Production Build
+
+```bash
 npm run build
 ```
 
-Run Playwright tests:
+### End-to-End Tests
 
 ```bash
-cd frontend
 npx playwright test
 ```
-
-The verified project acceptance run included:
-
-- 12 backend regression suites.
-- TypeScript validation and production build.
-- 9 Playwright end-to-end tests.
-- Demo-mode security checks.
-- Proxy rate-limit tests.
-- Secret scanning and Git diff validation.
 
 ---
 
 ## Project Documentation
 
-| Document | Description |
-|---|---|
-| [SETUP.md](SETUP.md) | Installation and environment configuration. |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, API, database and provider fallback. |
-| [TESTING.md](TESTING.md) | Testing instructions and validation coverage. |
-| [BRIEFREADY_3_ROADMAP.md](BRIEFREADY_3_ROADMAP.md) | Development roadmap and implementation phases. |
-| [BRIEFREADY_3_ARCHITECTURE.md](BRIEFREADY_3_ARCHITECTURE.md) | AI integration and guardrail architecture. |
-| [AI_INTEGRATION_PLAN.md](AI_INTEGRATION_PLAN.md) | Evidence validation and AI cost-control strategy. |
-| [.env.example](.env.example) | Environment variable template. |
+Additional project documentation is available in the repository.
+
+- Deployment configuration: `render.yaml`
+- Deployment notes: `RENDER_DEPLOYMENT.md`
+- Backend application: `app/`
+- Frontend application: `frontend/`
+- Test suites: `tests/`
+- UI screenshots: `docs/screenshots/`
 
 ---
 
 ## Known Limitations
 
-- Full-schema `ai` mode is experimental with free-tier models. Provider timeouts and malformed structured responses can occur.
-- Compact AI enrichment in `hybrid` mode has been more reliable in testing.
-- AI provider availability and response times depend on external services and free-tier limits.
-- Vite reports a bundle-size warning. The main bundle is approximately 1.55 MB (about 474 KB gzipped), partly due to Recharts, jsPDF, and Framer Motion.
-- Scanned or image-only PDFs without embedded text cannot be processed without OCR.
-- Public demo mode does not provide persistent project history or multi-user data isolation.
+- AI-generated findings can vary depending on the selected model and provider.
+- Free-tier AI providers may have rate limits, temporary outages, or availability restrictions.
+- Inferred requirements are suggestions and should be reviewed before implementation.
+- Rule-based NLP cannot understand every possible natural-language expression.
+- Scanned PDFs require OCR support, which is not included.
+- Public demo mode does not provide persistent project history.
+
+BriefReady is a project-planning and requirements-analysis assistant. Its output should be reviewed by the project team before being treated as an approved specification.
+
+---
+
+## Future Scope
+
+Potential areas for future development include:
+
+- Improved semantic requirement extraction.
+- Additional document formats.
+- More advanced contradiction detection.
+- Enhanced project estimation and prioritisation.
+- Team collaboration and shared project workspaces.
+- Expanded project management integrations.
+- Additional AI provider support.
 
 ---
 
@@ -385,30 +466,15 @@ The verified project acceptance run included:
 
 ---
 
-## Future Scope
-
-Potential areas for future development include:
-
-- User authentication and secure multi-user workspaces.
-- Persistent cloud-based project history.
-- Improved document OCR support.
-- More AI provider integrations.
-- Advanced project estimation and scheduling.
-- Team collaboration and shared project workspaces.
-- More comprehensive requirement validation.
-
----
-
 ## License
 
-See the repository for licensing information.
+This project is currently available for demonstration and evaluation.
+
+Refer to the repository for licensing information.
 
 ---
 
 <p align="center">
-  **BriefReady 3.0**
-  <br/>
-  From Unclear Briefs to Clear Project Blueprints.
-  <br/>
-  <a href="https://github.com/andhony07/BriefReady">Explore the Project on GitHub</a>
+  <strong>BriefReady 3.0</strong><br>
+  Turning unclear client requests into structured project blueprints.
 </p>
