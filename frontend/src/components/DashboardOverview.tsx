@@ -22,7 +22,7 @@ import {
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
-import { fetchHistory, fetchSampleExamples } from '../services/api';
+import { fetchHealth, fetchHistory, fetchSampleExamples } from '../services/api';
 import { FALLBACK_EXAMPLES } from '../data/examples';
 import { useBrief } from '../context/BriefContext';
 
@@ -30,9 +30,13 @@ export const DashboardOverview: React.FC = () => {
   const navigate = useNavigate();
   const { runAnalysis, loadSavedAnalysis, currentAnalysis } = useBrief();
 
+  const healthQuery = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
+  const isDemoMode = Boolean(healthQuery.data?.demo_mode);
+
   const historyQuery = useQuery({
     queryKey: ['history'],
     queryFn: () => fetchHistory(),
+    enabled: !healthQuery.isLoading && !isDemoMode,
   });
 
   const examplesQuery = useQuery({
@@ -40,8 +44,8 @@ export const DashboardOverview: React.FC = () => {
     queryFn: fetchSampleExamples,
   });
 
-  const metricsUnavailable = historyQuery.isError;
-  const metricsLoading = historyQuery.isLoading;
+  const metricsUnavailable = historyQuery.isError || isDemoMode;
+  const metricsLoading = healthQuery.isLoading || (!isDemoMode && historyQuery.isLoading);
   const records = historyQuery.data ?? [];
   const examples = (examplesQuery.data && examplesQuery.data.length > 0) ? examplesQuery.data : FALLBACK_EXAMPLES;
 
@@ -306,7 +310,27 @@ export const DashboardOverview: React.FC = () => {
               </button>
             </div>
 
-            {historyQuery.isLoading ? (
+            {isDemoMode ? (
+              <div
+                data-testid="recent-analyses-demo"
+                className="p-8 text-center space-y-2.5"
+              >
+                <p className="text-sm font-semibold text-[#10152B] dark:text-white">
+                  Public Demo Mode — Session Only
+                </p>
+                <p className="text-xs text-[#747B91] dark:text-slate-400 max-w-md mx-auto">
+                  Shared analysis history is disabled to protect visitor privacy. Run an analysis
+                  to review, edit, and export your brief within this session.
+                </p>
+                <button
+                  onClick={() => navigate('/analyze')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#10152B] dark:bg-[#29265F] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                >
+                  Start Analysis
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : historyQuery.isLoading ? (
               <div className="p-8 text-center text-xs text-[#747B91] dark:text-slate-400">
                 Loading recent analyses...
               </div>

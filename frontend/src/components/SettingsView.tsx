@@ -12,7 +12,12 @@ export const SettingsView: React.FC = () => {
   const { resetActiveAnalysis } = useBrief();
 
   const healthQuery = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
-  const historyQuery = useQuery({ queryKey: ['history'], queryFn: () => fetchHistory() });
+  const isDemoMode = Boolean(healthQuery.data?.demo_mode);
+  const historyQuery = useQuery({
+    queryKey: ['history'],
+    queryFn: () => fetchHistory(),
+    enabled: !healthQuery.isLoading && !isDemoMode,
+  });
 
   const health = healthQuery.data;
   const count = historyQuery.data?.length ?? 0;
@@ -100,28 +105,30 @@ export const SettingsView: React.FC = () => {
           </div>
           <div>
             <h2 className="text-sm font-bold text-[#10152B] dark:text-white">
-              Local SQLite Storage
+              {isDemoMode ? 'Public Demo Mode — No Shared Storage' : 'Local SQLite Storage'}
             </h2>
             <p className="text-xs text-[#747B91] dark:text-slate-400 mt-1 leading-relaxed">
-              Analysis results and edited briefs are stored locally in SQLite so your history
-              persists across reloads. Uploaded documents are extracted in memory only and never
-              saved to disk.
+              {isDemoMode
+                ? 'This deployment runs in public demo mode. Analyses are processed in memory for your current session and are not saved to a shared database. Uploaded documents are extracted in memory only.'
+                : 'Analysis results and edited briefs are stored locally in SQLite so your history persists across reloads. Uploaded documents are extracted in memory only and never saved to disk.'}
             </p>
           </div>
         </div>
-        <div className="flex items-center justify-between pt-3 border-t border-[#E7E9F1] dark:border-[#1E2542]">
-          <span className="text-xs text-[#747B91] dark:text-slate-400">
-            Saved records: <strong className="text-[#20243A] dark:text-white">{count}</strong>
-          </span>
-          <button
-            onClick={handleClear}
-            disabled={count === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 disabled:opacity-40"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear All History
-          </button>
-        </div>
+        {!isDemoMode && (
+          <div className="flex items-center justify-between pt-3 border-t border-[#E7E9F1] dark:border-[#1E2542]">
+            <span className="text-xs text-[#747B91] dark:text-slate-400">
+              Saved records: <strong className="text-[#20243A] dark:text-white">{count}</strong>
+            </span>
+            <button
+              onClick={handleClear}
+              disabled={count === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear All History
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

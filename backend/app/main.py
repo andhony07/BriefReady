@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import threading
@@ -13,7 +14,7 @@ from .config import load_environment
 
 load_environment()
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
@@ -96,9 +97,32 @@ def _safe_filename_slug(raw_title: str, default: str = "briefready-brief") -> st
     return (cleaned[:64] if cleaned else default)
 
 
+def is_demo_mode() -> bool:
+    """Return True when explicit public demo mode is enabled (stateless, no shared history)."""
+    return os.getenv("BRIEFREADY_DEMO_MODE", "false").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _require_persistence_enabled() -> None:
+    """Block all shared SQLite history/project/clarification endpoints in demo mode."""
+    if is_demo_mode():
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Shared history and saved records are disabled in public demo mode. "
+                "Analyses run in memory for your current session and are not stored."
+            ),
+        )
+
+
 @app.on_event("startup")
 def on_startup() -> None:
-    init_db()
+    if not is_demo_mode():
+        init_db()
 
 
 SAMPLE_EXAMPLES: list[SampleExample] = [
@@ -147,20 +171,48 @@ _ip_hits: dict[str, deque[float]] = {}
 _global_hits: deque[float] = deque()
 
 
+def _parse_ip(raw: str) -> Optional[str]:
+    """Validate and normalize an IPv4/IPv6 address string."""
+    candidate = raw.strip()
+    if not candidate:
+        return None
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
 def _client_ip(request: Request) -> str:
-    """Return trusted client IP without blindly trusting arbitrary X-Forwarded-For."""
+    """Return trusted client IP without trusting spoofed leftmost X-Forwarded-For values.
+
+    Trust model (explicit opt-in only):
+    - If `peer_ip` is in `BRIEFREADY_TRUSTED_PROXIES`, OR `BRIEFREADY_TRUSTED_PROXY_HOPS > 0`
+      (for managed platforms like Render where proxy IPs are dynamic), parse
+      `X-Forwarded-For` from the RIGHT using `hop_count = max(1, trusted_hops)`.
+    - Always ignore leftmost client-spoofable entries and validate IP syntax.
+    - When neither option is configured, return the direct TCP peer IP unchanged.
+    """
     peer_ip = request.client.host if request.client else "unknown"
     trusted = {
         ip.strip()
         for ip in os.getenv("BRIEFREADY_TRUSTED_PROXIES", "").split(",")
         if ip.strip()
     }
-    if peer_ip in trusted:
+    raw_hops = os.getenv("BRIEFREADY_TRUSTED_PROXY_HOPS", "0").strip()
+    try:
+        trusted_hops = max(0, int(raw_hops))
+    except ValueError:
+        trusted_hops = 0
+
+    if peer_ip in trusted or trusted_hops > 0:
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            first_hop = forwarded.split(",")[0].strip()
-            if first_hop:
-                return first_hop
+            hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+            pick_index = max(1, trusted_hops)
+            if len(hops) >= pick_index:
+                parsed = _parse_ip(hops[-pick_index])
+                if parsed:
+                    return parsed
     return peer_ip
 
 
@@ -200,11 +252,14 @@ def _enforce_ai_rate_limit(request: Request) -> None:
 def health_check() -> dict:
     """Health probe reporting database and honest server-side engine capabilities."""
     engine = _orchestrator.status_summary()
+    demo_mode = is_demo_mode()
     return {
         "status": "ok",
         "service": "BriefReady 3.0 API",
         "version": "3.0.0",
-        "database": "sqlite",
+        "database": "disabled_demo_mode" if demo_mode else "sqlite",
+        "demo_mode": demo_mode,
+        "persistence_enabled": not demo_mode,
         "engine": engine,
     }
 
@@ -232,13 +287,18 @@ def analyze_endpoint(payload: AnalyzeRequest, request: Request) -> AnalyzeRespon
         )
         if payload.source_filename:
             result.source_filename = payload.source_filename
-        if payload.save_to_history:
+        if payload.save_to_history and not is_demo_mode():
             dumped = result.model_dump()
             history_id = save_analysis(dumped, source_filename=payload.source_filename)
             result.history_id = history_id
             result.project_id = dumped.get("project_id")
             result.parent_analysis_id = dumped.get("parent_analysis_id")
             result.analysis_version = int(dumped.get("analysis_version") or 1)
+        elif is_demo_mode():
+            result.history_id = None
+            result.project_id = None
+            result.parent_analysis_id = None
+            result.analysis_version = 1
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -277,7 +337,7 @@ async def upload_document(file: UploadFile = File(...)) -> UploadExtractResponse
         ) from exc
 
 
-@app.get("/api/history", response_model=list[HistoryListItem])
+@app.get("/api/history", response_model=list[HistoryListItem], dependencies=[Depends(_require_persistence_enabled)])
 def list_history(
     limit: int = Query(default=50, ge=1, le=200),
     search: Optional[str] = Query(default=None),
@@ -286,7 +346,7 @@ def list_history(
     return [HistoryListItem(**row) for row in list_analyses(limit=limit, search=search)]
 
 
-@app.get("/api/history/{record_id}")
+@app.get("/api/history/{record_id}", dependencies=[Depends(_require_persistence_enabled)])
 def get_history_item(record_id: str) -> dict:
     """Fetch a complete saved analysis by ID."""
     record = get_analysis(record_id)
@@ -295,7 +355,7 @@ def get_history_item(record_id: str) -> dict:
     return record
 
 
-@app.put("/api/history/{record_id}")
+@app.put("/api/history/{record_id}", dependencies=[Depends(_require_persistence_enabled)])
 def update_history_item(record_id: str, payload: HistoryUpdateRequest) -> dict:
     """Persist edits to a saved project brief or deliverables checklist."""
     updated = update_analysis(record_id, payload.model_dump(exclude_none=True))
@@ -304,7 +364,7 @@ def update_history_item(record_id: str, payload: HistoryUpdateRequest) -> dict:
     return updated
 
 
-@app.delete("/api/history/{record_id}")
+@app.delete("/api/history/{record_id}", dependencies=[Depends(_require_persistence_enabled)])
 def delete_history_item(record_id: str) -> dict:
     """Delete a single analysis record from SQLite."""
     deleted = delete_analysis(record_id)
@@ -313,7 +373,7 @@ def delete_history_item(record_id: str) -> dict:
     return {"deleted": True, "id": record_id}
 
 
-@app.delete("/api/history")
+@app.delete("/api/history", dependencies=[Depends(_require_persistence_enabled)])
 def clear_history() -> dict:
     """Clear all saved analyses from SQLite."""
     count = clear_all_analyses()
@@ -324,7 +384,7 @@ def clear_history() -> dict:
 # Phase 5: Versioning, Clarifications & Brief Refinement Endpoints
 # ---------------------------------------------------------------------------
 
-@app.get("/api/projects/{project_id}/versions", response_model=list[HistoryListItem])
+@app.get("/api/projects/{project_id}/versions", response_model=list[HistoryListItem], dependencies=[Depends(_require_persistence_enabled)])
 def get_project_versions(project_id: str) -> list[HistoryListItem]:
     """Retrieve all analysis versions for a project ordered oldest to newest."""
     versions = list_project_versions(project_id)
@@ -333,7 +393,7 @@ def get_project_versions(project_id: str) -> list[HistoryListItem]:
     return [HistoryListItem(**row) for row in versions]
 
 
-@app.get("/api/projects/{project_id}/latest")
+@app.get("/api/projects/{project_id}/latest", dependencies=[Depends(_require_persistence_enabled)])
 def get_project_latest(project_id: str) -> dict:
     """Retrieve the latest refined analysis version for a project."""
     record = get_latest_project_analysis(project_id)
@@ -342,7 +402,7 @@ def get_project_latest(project_id: str) -> dict:
     return record
 
 
-@app.get("/api/analyses/{analysis_id}/clarifications")
+@app.get("/api/analyses/{analysis_id}/clarifications", dependencies=[Depends(_require_persistence_enabled)])
 def get_analysis_clarifications(analysis_id: str) -> dict:
     """Return persistent clarification questions and answered/unanswered counts."""
     items = list_clarifications(analysis_id)
@@ -358,7 +418,7 @@ def get_analysis_clarifications(analysis_id: str) -> dict:
     }
 
 
-@app.put("/api/analyses/{analysis_id}/clarifications")
+@app.put("/api/analyses/{analysis_id}/clarifications", dependencies=[Depends(_require_persistence_enabled)])
 def update_analysis_clarifications(analysis_id: str, payload: ClarificationAnswersRequest) -> dict:
     """Save or update clarification answers for an analysis."""
     try:
@@ -378,7 +438,7 @@ def update_analysis_clarifications(analysis_id: str, payload: ClarificationAnswe
     }
 
 
-@app.post("/api/analyses/{analysis_id}/refine", response_model=AnalyzeResponse)
+@app.post("/api/analyses/{analysis_id}/refine", response_model=AnalyzeResponse, dependencies=[Depends(_require_persistence_enabled)])
 def refine_analysis(
     analysis_id: str,
     payload: RefineAnalysisRequest,

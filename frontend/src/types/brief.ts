@@ -252,6 +252,8 @@ export interface HealthResponse {
   service: string;
   version?: string;
   database?: string;
+  demo_mode?: boolean;
+  persistence_enabled?: boolean;
   engine?: {
     enabled: boolean;
     provider: string;

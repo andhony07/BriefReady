@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Search, Trash2, ArrowRight, History, FilePlus2, FileText, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
-import { clearAllHistory, deleteHistoryItem, fetchHistory } from '../services/api';
+import { Search, Trash2, ArrowRight, History, FilePlus2, FileText, AlertCircle, RefreshCw, Loader2, Shield } from 'lucide-react';
+import { clearAllHistory, deleteHistoryItem, fetchHealth, fetchHistory } from '../services/api';
 import { useBrief } from '../context/BriefContext';
 
 export const AnalysisHistory: React.FC = () => {
@@ -12,9 +12,13 @@ export const AnalysisHistory: React.FC = () => {
   const { loadSavedAnalysis, currentAnalysis, resetActiveAnalysis } = useBrief();
   const [search, setSearch] = useState('');
 
+  const healthQuery = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
+  const isDemoMode = Boolean(healthQuery.data?.demo_mode);
+
   const historyQuery = useQuery({
     queryKey: ['history', search],
     queryFn: () => fetchHistory(search),
+    enabled: !healthQuery.isLoading && !isDemoMode,
   });
 
   const records = historyQuery.data ?? [];
@@ -62,7 +66,7 @@ export const AnalysisHistory: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {records.length > 0 && (
+          {!isDemoMode && records.length > 0 && (
             <button
               onClick={handleClearAll}
               className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:opacity-90"
@@ -81,6 +85,34 @@ export const AnalysisHistory: React.FC = () => {
         </div>
       </div>
 
+      {isDemoMode ? (
+        <div
+          data-testid="demo-mode-history-banner"
+          className="br-card p-10 text-center space-y-3 border-indigo-200 dark:border-indigo-800/60"
+        >
+          <div className="h-12 w-12 rounded-2xl bg-[#6557F5]/10 text-[#6557F5] dark:text-[#A78BFA] flex items-center justify-center mx-auto">
+            <Shield className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-bold text-[#10152B] dark:text-white">
+            Shared History Disabled in Public Demo Mode
+          </h2>
+          <p className="text-sm text-[#747B91] dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
+            To protect visitor privacy, analyses run in memory for your current browser session and
+            are not saved to a shared database. You can still analyse briefs, edit outputs, and
+            export Markdown, PDF, or DOCX reports.
+          </p>
+          <div className="pt-2">
+            <button
+              onClick={() => navigate('/analyze')}
+              className="inline-flex items-center gap-1.5 rounded-xl gradient-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              Analyse a Brief
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Search */}
       <div className="br-card p-4">
         <div className="relative max-w-md">
@@ -211,6 +243,8 @@ export const AnalysisHistory: React.FC = () => {
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

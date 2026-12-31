@@ -313,4 +313,49 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
     await page.getByTestId(`delete-history-${createdId}`).click();
     await expect(page.getByTestId(`delete-history-${createdId}`)).toHaveCount(0);
   });
+
+  test('9. Phase 2: Public Demo Mode indicators & non-localhost network failure message', async ({ page }) => {
+    let historyCalledInDemo = false;
+    await page.route('**/api/health', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'ok',
+          service: 'BriefReady 3.0 API',
+          version: '3.0.0',
+          database: 'disabled_demo_mode',
+          demo_mode: true,
+          persistence_enabled: false,
+        }),
+      });
+    });
+    await page.route('**/api/history*', async (route) => {
+      historyCalledInDemo = true;
+      await route.abort();
+    });
+
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('recent-analyses-demo')).toBeVisible();
+    await page.getByRole('link', { name: 'Analysis History' }).click();
+    await expect(page.getByTestId('demo-mode-history-banner')).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByText(/Public Demo Mode — No Shared Storage/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Clear All History/i })).toHaveCount(0);
+    expect(historyCalledInDemo).toBe(false);
+
+    // Network failure must show production-safe copy (never "port 8000")
+    await page.route('**/api/analyze', async (route) => {
+      await route.abort('failed');
+    });
+    await page.goto('/analyze');
+    await page.locator('#request-input').fill('Build a modern website quickly for my business.');
+    await page.getByTestId('submit-analyze').click();
+    await expect(page.getByText(/waking up or temporarily unavailable/i).first()).toBeVisible();
+    await expect(page.getByText(/port 8000/i)).toHaveCount(0);
+
+    await page.unroute('**/api/analyze');
+    await page.unroute('**/api/history*');
+    await page.unroute('**/api/health');
+  });
 });
