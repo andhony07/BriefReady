@@ -1,12 +1,16 @@
 # =============================================================================
-# BriefReady 3.0 — Render Blueprint (render.yaml)
+# BriefReady 3.0 — Render Blueprint (render.yaml) — FREE Demo Deployment
 # Deploy branch: main
 # Repository: https://github.com/andhony07/BriefReady
 #
 # Notes:
+# - Uses Render's FREE plan for both services (zero monthly cost).
+# - SQLite runs on the ephemeral container filesystem using the app's default
+#   path (backend/briefready.db). Data is TEMPORARY and may be lost when the
+#   backend sleeps, restarts, or redeploys.
+# - Free Web Services spin down after inactivity (~1-minute cold start).
 # - Never commit real API keys here. Secrets use `sync: false` and must be
 #   entered in the Render Dashboard.
-# - Persistent Disks require a paid Web Service plan (e.g., `starter`).
 # - After deploying both services, set:
 #     * Backend  BRIEFREADY_ALLOWED_ORIGINS = https://<frontend>.onrender.com
 #     * Frontend VITE_API_URL               = https://<backend>.onrender.com/api
@@ -15,27 +19,21 @@
 
 services:
   # ---------------------------------------------------------------------------
-  # 1. FastAPI Backend (Web Service + Persistent SQLite Disk)
+  # 1. FastAPI Backend (FREE Web Service — Ephemeral SQLite)
   # ---------------------------------------------------------------------------
   - type: web
     name: briefready-api
     runtime: python
     branch: main
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     autoDeploy: true
-    disk:
-      name: briefready-sqlite-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
-      - key: BRIEFREADY_DB_PATH
-        value: /var/data/briefready.db
       # Exact frontend origin (no trailing slash, no wildcards)
       - key: BRIEFREADY_ALLOWED_ORIGINS
         sync: false
@@ -77,7 +75,7 @@ services:
         sync: false
 
   # ---------------------------------------------------------------------------
-  # 2. React + Vite Frontend (Static Site)
+  # 2. React + Vite Frontend (FREE Static Site)
   # ---------------------------------------------------------------------------
   - type: web
     name: briefready-web
