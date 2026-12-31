@@ -55,7 +55,7 @@ export const AnalysisHistory: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#6557F5] dark:text-[#A78BFA] mb-1">
-            SQLite Persistence
+            {isDemoMode ? 'Public Demo Mode' : 'SQLite Persistence'}
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#10152B] dark:text-white">
             Analysis History

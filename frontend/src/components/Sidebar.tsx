@@ -17,6 +17,8 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchHealth } from '../services/api';
 import { Logo } from './Logo';
 import { useTheme } from '../context/ThemeContext';
 import { useBrief } from '../context/BriefContext';
@@ -55,6 +57,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const { currentAnalysis } = useBrief();
+  const healthQuery = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
+  const isDemoMode = Boolean(healthQuery.data?.demo_mode);
 
   const renderLink = (item: { to: string; label: string; icon: React.ComponentType<{ className?: string }> }) => {
     const Icon = item.icon;
@@ -177,12 +181,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-white truncate">
               {backendHealthy === true
-                ? 'FastAPI v2 Online'
+                ? 'FastAPI v3 Online'
                 : backendHealthy === false
                 ? 'Backend Offline'
                 : 'Checking API...'}
             </p>
-            <p className="text-[10px] text-slate-400 truncate">SQLite · Rule-based NLP</p>
+            <p className="text-[10px] text-slate-400 truncate">
+              {isDemoMode ? 'Public Demo · Session Only' : 'SQLite · Rule-based NLP'}
+            </p>
           </div>
         </div>
 

@@ -227,7 +227,7 @@ export const RequestWorkspace: React.FC = () => {
               {
                 id: 'ai' as const,
                 title: 'AI Analysis',
-                desc: 'Full AI brief review with automatic guardrails and deterministic fallback.',
+                desc: 'Experimental on free-tier models. Full AI review with guardrails and automatic fallback to rule-based NLP.',
               },
             ]
           ).map((mode) => {

@@ -26,7 +26,7 @@ test.describe('BriefReady 2.0 Full E2E Suite', () => {
 
     await page.goto('/dashboard');
     await expect(page.getByText('BriefReady Command Center')).toBeVisible();
-    await expect(page.getByText('FastAPI v2 Online')).toBeVisible();
+    await expect(page.getByText('FastAPI v3 Online')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-dashboard.png'), fullPage: false });
   });
 

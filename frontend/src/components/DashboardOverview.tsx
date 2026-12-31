@@ -97,7 +97,9 @@ export const DashboardOverview: React.FC = () => {
             BriefReady Command Center
           </h1>
           <p className="text-sm text-[#747B91] dark:text-slate-400 mt-1">
-            Real metrics aggregated from your SQLite analysis history.
+            {isDemoMode
+              ? 'Public demo mode — analyse briefs in memory without saving to a shared database.'
+              : 'Real metrics aggregated from your SQLite analysis history.'}
           </p>
         </div>
         <button
@@ -417,7 +419,9 @@ export const DashboardOverview: React.FC = () => {
               Quick Demo Requests
             </h2>
             <p className="text-xs text-[#747B91] dark:text-slate-400 mt-0.5">
-              Analysed live by FastAPI &amp; saved to SQLite
+              {isDemoMode
+                ? 'Analysed live by FastAPI · Session only (not stored)'
+                : 'Analysed live by FastAPI & saved to SQLite'}
             </p>
           </div>
           <div className="p-4 space-y-2.5">
