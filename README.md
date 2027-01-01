@@ -1,7 +1,23 @@
-
 # BriefReady 3.0
 
 ### From Unclear Briefs to Clear Project Blueprints.
+
+<p align="center">
+  <img src="https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=black" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Python-Backend-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Vite-Build-646CFF?logo=vite&logoColor=white" alt="Vite">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-Styling-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/Deployment-Render-46E3B7?logo=render&logoColor=black" alt="Render">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Public_Demo-success" alt="Public Demo">
+  <img src="https://img.shields.io/badge/Version-3.0-blue" alt="Version 3.0">
+  <img src="https://img.shields.io/badge/License-Not_Yet_Declared-lightgrey" alt="License Not Yet Declared">
+</p>
 
 **BriefReady** is an intelligent project planning platform that transforms informal client requests into structured, evidence-linked project briefs, actionable execution roadmaps, prioritised clarification questions, and exportable project documentation.
 
@@ -14,6 +30,34 @@ It combines deterministic rule-based NLP with optional AI enrichment to help dev
   &nbsp; · &nbsp;
   <a href="https://briefready-api-smxm.onrender.com/api/health">API Health</a>
 </p>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Screenshots](#screenshots)
+- [Core Features](#core-features)
+  - [Three Analysis Modes](#1-three-analysis-modes)
+  - [Four-Way Requirement Classification](#2-four-way-requirement-classification)
+  - [Negation and Context Analysis](#3-negation-and-context-analysis)
+  - [Clarification and Brief Refinement](#4-clarification-and-brief-refinement)
+  - [Document Upload](#5-document-upload)
+  - [Editable Project Blueprint](#6-editable-project-blueprint)
+  - [Four-Stage Execution Roadmap](#7-four-stage-execution-roadmap)
+  - [User Interface](#8-user-interface)
+- [Technology Stack](#technology-stack)
+- [System Architecture](#system-architecture)
+- [Live Demo](#live-demo)
+- [Local Installation](#local-installation)
+- [Environment Configuration](#environment-configuration)
+- [Testing](#testing)
+- [Project Documentation](#project-documentation)
+- [Known Limitations](#known-limitations)
+- [Future Scope](#future-scope)
+- [Contributors](#contributors)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -43,9 +87,13 @@ Explore the BriefReady interface and its main workflows.
 
 ### Homepage
 
+*The landing page introduces BriefReady and its project-planning capabilities.*
+
 <p align="center">
   <img src="docs/screenshots/homepage.png" alt="BriefReady Homepage" width="850">
 </p>
+
+*Additional homepage details and interface elements.*
 
 <p align="center">
   <img src="docs/screenshots/homepage-details.png" alt="BriefReady Homepage Details" width="850">
@@ -53,9 +101,13 @@ Explore the BriefReady interface and its main workflows.
 
 ### Dashboard
 
+*The dashboard provides an overview of projects and available workspace features.*
+
 <p align="center">
   <img src="docs/screenshots/dashboard-overview.png" alt="BriefReady Dashboard Overview" width="850">
 </p>
+
+*Detailed dashboard interface and project information.*
 
 <p align="center">
   <img src="docs/screenshots/dashboard-details.png" alt="BriefReady Dashboard Details" width="850">
@@ -63,15 +115,21 @@ Explore the BriefReady interface and its main workflows.
 
 ### Analysis Workspace
 
+*The analysis workspace accepts client requests for structured requirement analysis.*
+
 <p align="center">
   <img src="docs/screenshots/new-analysis.png" alt="BriefReady New Analysis Workspace" width="850">
 </p>
+
+*Analysis results display classified requirements and supporting evidence.*
 
 <p align="center">
   <img src="docs/screenshots/analysis-results.png" alt="BriefReady Analysis Results" width="850">
 </p>
 
 ### Project Roadmap
+
+*The project roadmap organises implementation into structured execution stages.*
 
 <p align="center">
   <img src="docs/screenshots/project-roadmap.png" alt="BriefReady Project Roadmap" width="850">
@@ -257,12 +315,15 @@ Tasks include provenance classifications and phase dependencies. Inferred tasks 
 ## Live Demo
 
 **Frontend:**
+
 https://briefready-web-7tu3.onrender.com/
 
 **Backend API:**
+
 https://briefready-api-smxm.onrender.com
 
 **Health Endpoint:**
+
 https://briefready-api-smxm.onrender.com/api/health
 
 The public deployment uses demo mode.
@@ -466,11 +527,30 @@ Potential areas for future development include:
 
 ---
 
+## Contributing
+
+Contributions, bug reports, and improvement suggestions are welcome.
+
+If you encounter an issue or have an idea for improving BriefReady:
+
+1. Visit the [GitHub repository](https://github.com/andhony07/BriefReady).
+2. Open the **Issues** section.
+3. Check existing issues to avoid duplicate reports.
+4. Create a new issue with a clear description, relevant details, and reproduction steps where applicable.
+
+For code contributions, fork the repository, create a separate branch, make your changes, and submit a pull request describing the proposed improvements.
+
+Please keep contributions focused and avoid including API keys, credentials, or other sensitive information.
+
+---
+
 ## License
 
-This project is currently available for demonstration and evaluation.
+No specific open-source license has currently been declared for this project.
 
-Refer to the repository for licensing information.
+The project is available for demonstration and evaluation. Until an explicit license is added to the repository, reuse, redistribution, and modification permissions should not be assumed.
+
+Refer to the repository for future licensing updates.
 
 ---
 
